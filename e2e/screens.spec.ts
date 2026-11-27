@@ -45,8 +45,10 @@ test('solving a game with hints records stats, then settings from pause returns 
   await page.getByRole('button', { name: 'Resume' }).click();
 
   for (let i = 0; i < 81; i++) {
-    if (await page.getByRole('dialog', { name: 'Solved!' }).isVisible()) break;
-    await page.getByRole('button', { name: 'Hint' }).click();
+    // Hint is disabled once the puzzle is solved (the win dialog follows).
+    const hint = page.getByRole('button', { name: 'Hint' });
+    if (await hint.isDisabled()) break;
+    await hint.click();
     await page.getByRole('status').getByRole('button').first().click();
   }
   const win = page.getByRole('dialog', { name: 'Solved!' });

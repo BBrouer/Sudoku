@@ -2,9 +2,24 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sudoku",
   "account_id": "c78ab214032c239ad393ac956c0e4958",
+  "main": "src/worker/index.ts",
   "compatibility_date": "2026-09-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sudoku",
+      "database_id": "f4614240-1fde-4f5e-af0a-2d50223ba459",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "MAIL_FROM": "Sudoku <sudoku@brouer.com>"
+  },
+  "observability": { "enabled": true }
 }

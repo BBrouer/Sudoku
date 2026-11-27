@@ -10,5 +10,13 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
   ],
-  webServer: { command: 'npm run build && npx vite preview --port 4173', port: 4173, reuseExistingServer: true },
+  // The real Worker (API + assets) with a local D1 database. DEV_LOGIN returns
+  // sign-in codes instead of emailing them.
+  webServer: {
+    command:
+      'npm run build && npx wrangler d1 migrations apply sudoku --local && npx tsx scripts/seed-daily.ts --days 3 --local && npx wrangler dev --port 4173 --var DEV_LOGIN:true',
+    port: 4173,
+    reuseExistingServer: true,
+    timeout: 180_000,
+  },
 });

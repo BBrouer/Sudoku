@@ -48,6 +48,10 @@ interface GameScreenProps {
 export interface WinInfo {
   best: number | null;
   isNewBest: boolean;
+  /** What happened with the scoreboard: sent, saved for later, refused, or not an online game. */
+  submission?: 'submitted' | 'queued' | 'rejected' | 'local' | 'signed-out';
+  score?: number;
+  message?: string;
 }
 
 export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete, startPaused }: GameScreenProps) {
@@ -210,7 +214,10 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
           <ChevronLeft className="size-6" />
         </Button>
         <div className="flex flex-col items-center">
-          <h1 className={cn('text-sm font-semibold', level.text)}>{level.label}</h1>
+          <h1 className={cn('text-sm font-semibold', level.text)}>
+            {game.daily ? 'Daily · ' : ''}
+            {level.label}
+          </h1>
           {settings.showTimer && (
             <span className="text-lg tabular-nums" role="timer" aria-label={`Time ${formatTime(game.elapsedMs)}`}>
               {formatTime(game.elapsedMs)}
@@ -326,6 +333,12 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
             <dd className="text-right font-medium tabular-nums">{game.mistakes}</dd>
             <dt className="text-muted-foreground">Hints</dt>
             <dd className="text-right font-medium tabular-nums">{game.hintsUsed}</dd>
+            {win?.score !== undefined && (
+              <>
+                <dt className="text-muted-foreground">Score</dt>
+                <dd className="text-right font-medium tabular-nums">{win.score} pts</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Best time</dt>
             <dd className="text-right font-medium tabular-nums">
               {win?.best != null ? formatTime(win.best) : '–'}
@@ -334,10 +347,24 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
           {game.hintsUsed > 0 && (
             <p className="text-center text-xs text-muted-foreground">Best times only count games without hints.</p>
           )}
+          {win?.submission && win.submission !== 'signed-out' && (
+            <p className="text-center text-xs text-muted-foreground">
+              {
+                {
+                  submitted: 'Your result is on your groups’ scoreboards.',
+                  queued: 'You’re offline. Your result will be sent to your groups when you’re back online.',
+                  rejected: `Your result wasn’t accepted for the scoreboard: ${win.message}`,
+                  local: 'This game started offline, so it isn’t on the scoreboard.',
+                }[win.submission]
+              }
+            </p>
+          )}
           <DialogFooter>
-            <Button size="lg" onClick={onNewGame}>
-              New {level.label} game
-            </Button>
+            {!game.daily && (
+              <Button size="lg" onClick={onNewGame}>
+                New {level.label} game
+              </Button>
+            )}
             <Button size="lg" variant="outline" onClick={onHome}>
               Home
             </Button>

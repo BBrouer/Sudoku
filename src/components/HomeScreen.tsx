@@ -1,4 +1,4 @@
-import { BarChart3, ChevronRight, CircleHelp, Play, Settings } from 'lucide-react';
+import { BarChart3, CalendarDays, Check, ChevronRight, CircleHelp, Play, Settings, Users } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { LEVELS, type Level } from '@/engine';
 import { Button } from '@/components/ui/button';
@@ -18,10 +18,13 @@ interface HomeScreenProps {
   saved: GameState | null;
   onContinue: () => void;
   onNewGame: (level: Level) => void;
-  onOpen: (screen: 'stats' | 'settings' | 'help') => void;
+  onOpen: (screen: 'stats' | 'settings' | 'help' | 'account') => void;
+  /** Null when signed out. */
+  daily: { finished: Level[]; busy: boolean; error: string | null } | null;
+  onDaily: (level: Level) => void;
 }
 
-export function HomeScreen({ saved, onContinue, onNewGame, onOpen }: HomeScreenProps) {
+export function HomeScreen({ saved, onContinue, onNewGame, onOpen, daily, onDaily }: HomeScreenProps) {
   const [confirmLevel, setConfirmLevel] = useState<Level | null>(null);
   const inProgress = saved && !saved.completed ? saved : null;
 
@@ -49,12 +52,55 @@ export function HomeScreen({ saved, onContinue, onNewGame, onOpen }: HomeScreenP
           <span className="flex-1">
             <span className="block font-semibold">Continue</span>
             <span className="block text-sm opacity-75">
+              {inProgress.daily ? 'Daily · ' : ''}
               {LEVEL_INFO[inProgress.puzzle.level].label} · {formatTime(inProgress.elapsedMs)}
             </span>
           </span>
           <ChevronRight className="size-5 opacity-60" />
         </button>
       )}
+
+      <section className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <CalendarDays className="size-4" aria-hidden />
+          Daily puzzle
+        </h2>
+        {daily ? (
+          <>
+            <p className="text-sm text-muted-foreground">Same puzzle for everyone today. Compare times in your groups.</p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {LEVELS.map((level) => {
+                const done = daily.finished.includes(level);
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    disabled={done || daily.busy}
+                    onClick={() => onDaily(level)}
+                    aria-label={`Daily ${LEVEL_INFO[level].label}${done ? ', done' : ''}`}
+                    className="flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg bg-secondary text-xs font-medium transition-colors active:bg-accent disabled:opacity-60"
+                  >
+                    <span className={cn('size-2 rounded-full', LEVEL_INFO[level].bg)} aria-hidden />
+                    {done ? <Check className="size-3.5" aria-hidden /> : LEVEL_INFO[level].label}
+                  </button>
+                );
+              })}
+            </div>
+            {daily.error && (
+              <p role="alert" className="text-xs text-destructive">
+                {daily.error}
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="flex items-center gap-3">
+            <p className="flex-1 text-sm text-muted-foreground">Sign in to play the daily puzzle with your groups.</p>
+            <Button variant="outline" onClick={() => onOpen('account')}>
+              Sign in
+            </Button>
+          </div>
+        )}
+      </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="px-1 text-sm font-medium text-muted-foreground">New game</h2>
@@ -78,7 +124,10 @@ export function HomeScreen({ saved, onContinue, onNewGame, onOpen }: HomeScreenP
         })}
       </section>
 
-      <nav className="mt-auto grid grid-cols-3 gap-2" aria-label="More">
+      <nav className="mt-auto grid grid-cols-4 gap-1" aria-label="More">
+        <NavButton label="Groups" onClick={() => onOpen('account')}>
+          <Users />
+        </NavButton>
         <NavButton label="Statistics" onClick={() => onOpen('stats')}>
           <BarChart3 />
         </NavButton>

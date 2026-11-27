@@ -22,6 +22,10 @@ export interface GameState {
   mistakes: number;
   hintsUsed: number;
   completed: boolean;
+  /** Set when the server saw this game start, so the result can go to the scoreboard. */
+  serverGameId?: string;
+  /** Date (YYYY-MM-DD) when this is a daily puzzle. */
+  daily?: string;
 }
 
 /** Hints per game; Infinity means unlimited (SPEC.md §4). */

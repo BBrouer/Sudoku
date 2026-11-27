@@ -14,6 +14,17 @@ npm run typecheck
 npm run calibrate   # generation speed / technique usage per level
 npm run puzzles     # regenerate the bundled offline puzzles
 npm run deploy      # build and deploy to Cloudflare (needs CLOUDFLARE_API_TOKEN)
+npm run db:migrate  # apply D1 migrations to the live database
+npm run seed-daily  # generate and load daily puzzles (see SPEC.md §8)
+```
+
+Full stack locally (API + app, local D1, sign-in codes shown instead of emailed):
+
+```sh
+npm run build
+npx wrangler d1 migrations apply sudoku --local
+npx tsx scripts/seed-daily.ts --days 3 --local
+npx wrangler dev --var DEV_LOGIN:true
 ```
 
 If Playwright's own Chromium isn't installed, set `PLAYWRIGHT_CHROMIUM_PATH` to a
@@ -25,4 +36,7 @@ local Chromium binary.
 - `src/game` — game state (moves, undo/redo, hints), storage, puzzle pool + worker.
 - `src/components` — screens and the board; `src/components/ui` — shadcn/ui components.
 - `src/data/puzzles.json` — bundled puzzles for first run / offline.
-- `wrangler.jsonc` — Cloudflare Workers config (static assets).
+- `src/worker` — Cloudflare Worker API: sign-in, groups, leaderboards, games.
+- `src/api` — the app's API client; `src/shared` — scoring shared by both.
+- `migrations` — D1 database schema.
+- `wrangler.jsonc` — Cloudflare Workers config (API, static assets, D1).

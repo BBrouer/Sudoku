@@ -113,61 +113,76 @@ Players see how they rank against others on:
 | Hard | 1000 | 30 min |
 
 `timeFactor = clamp(par / time, 0.5, 2.0)`. Daily leaderboard ranks by
-time (ties → fewer mistakes), with hints disqualifying from the daily ranking.
+time (ties → fewer mistakes); games with hints are listed but not ranked.
+Weekly and all-time boards sum points (weeks start Monday 00:00 UTC).
 **[DECIDE]** Numbers are placeholders to tune after playtesting.
 
-### 7.3 Who the "users" are — **[DECIDE]**
-| Option | How it works | Effort | Notes |
-|---|---|---|---|
-| **A. Nickname only** | Pick a name; device gets a secret token | Low | Lose the token (clear browser data, new phone) → lose the identity. Names can be impersonated. |
-| **B. Sign-in (recommended)** | Email magic link and/or "Sign in with Google / Apple" | Medium | Same player across phone + laptop; stats backed up to the server; needs an email-sending service and OAuth app registrations. |
-| **C. Private groups** | Either A or B, plus invite codes for family/friends boards | +Low on top | Keeps the board among people you know; avoids moderating a public board. |
+### 7.3 Who the users are (decided)
+- **Email sign-in, no passwords.** The player enters their email and gets a
+  message with a 6-digit code and a magic link (both valid 15 minutes,
+  single use). The code exists because on iPhone a link opened from Mail
+  lands in Safari, while the home-screen app keeps separate cookies.
+- **Private groups only**, no public board. Anyone signed in can create a
+  group and share its 8-character invite code or a `/join/CODE` link.
+- Playing without signing in stays fully possible; scores are then local.
 
-Recommended: **B + C** — sign in once, play on any device, and create a
-private group (e.g. "Family") alongside an optional global board.
-Playing without signing in stays possible; scores are then local only.
-
-### 7.4 Backend requirements
-- **API** (Cloudflare Worker, same deploy as the app):
-  - `POST /api/auth/*` — sign-in flows, session cookie (HttpOnly, Secure, SameSite=Lax).
-  - `GET  /api/daily/:date/:level` — the daily seed.
-  - `POST /api/games/start` → server-signed ticket `{puzzleId, startedAt}`.
-  - `POST /api/games/finish` — submit the final grid + ticket + client stats.
-  - `GET  /api/leaderboard?board=daily|weekly|alltime&level=&group=`
-  - `POST /api/groups`, `POST /api/groups/:code/join`, `DELETE /api/me`.
-- **Database (D1)**: `users`, `sessions`, `groups`, `group_members`,
-  `games` (user, level, puzzle id/seed, started_at, finished_at, time,
-  mistakes, hints, score), indexes for leaderboard queries.
-- **Validation / anti-cheat** (good-enough, not bullet-proof):
-  - Server regenerates the puzzle from its seed and checks the submitted
-    grid is the correct solution.
-  - Time is bounded by the server-issued start ticket (can't claim a time
-    shorter than finish − start), and implausibly fast solves are flagged.
-  - Rate limiting per user/IP; one daily submission per level per user.
-  - Daily seeds are only revealed on the day.
-  - Honest caveat: a determined cheater can still run a solver; private
-    groups make this matter much less.
-- **Offline**: finished games are queued in IndexedDB and submitted when
-  back online (daily entries only count if started via a server ticket).
-- **Engine versioning**: the server and client must generate identical
-  puzzles from a seed, so the engine is shared code and puzzles store
-  `engineVersion`.
+### 7.4 Backend (as built)
+- **API**: a Cloudflare Worker (`src/worker`) serving `/api/*`; everything
+  else is the app's static assets from the same deploy.
+  - `POST /api/auth/request` · `POST /api/auth/verify` (token, or email + code)
+    · `POST /api/auth/logout`
+  - `GET/PATCH/DELETE /api/me` (account, display name, delete account)
+  - `GET/POST /api/groups` · `POST /api/groups/join` ·
+    `DELETE /api/groups/:id/membership` ·
+    `GET /api/groups/:id/leaderboard?board=daily|weekly|alltime&level=&date=`
+  - `GET /api/daily?date=&level=` · `GET /api/daily/status?date=`
+  - `POST /api/games` (start) · `POST /api/games/:id/finish`
+- **Session**: random ID in an HttpOnly, Secure, SameSite=Lax cookie (90
+  days); only SHA-256 hashes of sessions, tokens and codes are stored.
+  Writes from other origins are refused (Origin check) and bodies must be JSON.
+- **Database (D1)**: `users`, `login_tokens`, `sessions`, `groups`,
+  `group_members`, `daily_puzzles`, `games` (`migrations/0001_init.sql`).
+- **Daily puzzles**: generated ahead of time with random seeds by
+  `npm run seed-daily` and stored in D1 (currently loaded through
+  2027-12-30). The API only serves a date within a day of today, so future
+  puzzles stay secret. The day follows the player's local date.
+- **Checks on results** (cheap enough for the Workers free plan's ~10 ms
+  CPU per request, so puzzles are never regenerated on the server):
+  - the finished grid must be a valid solution of the givens recorded when
+    the game started (daily: the stored puzzle);
+  - non-daily givens must have exactly one solution and fit the level's
+    given range;
+  - the claimed time can't exceed the real time since the server saw the
+    start (plus 1 minute slack) and must be at least 20 seconds;
+  - hints within the level's limit; one daily result per level per player;
+  - sign-in emails limited to 5 per address per hour, 5 code attempts each.
+  - Honest caveat: someone determined could still feed a solver's answer
+    in slowly. Private groups make this matter much less.
+- **Offline**: a game counts only if the server saw it start (so offline
+  starts stay local). A result that can't be sent is queued on the device
+  and retried when back online. Daily puzzles need a connection to start.
 
 ### 7.5 Privacy & safety
-- Store the minimum: display name, email (if option B), game results.
-- Privacy policy page; "Delete my account and data" in Profile (GDPR).
-- Display-name filter for offensive words; report/hide on public boards.
-- No third-party analytics or tracking in v1.
+- Stored: email, display name, group memberships, game results. No
+  analytics or tracking.
+- "Delete account" removes all of it; groups the player owned pass to the
+  longest-standing member (or are deleted if empty).
+- Display names: 1–24 characters with a basic offensive-word filter.
+- A privacy policy page is still to do (M5).
 
 ## 8. Hosting & Ops (Cloudflare)
 
-- One Cloudflare Worker serves static assets + `/api/*`; D1 database bound to it.
-- Free plan is enough to start (Workers free tier, D1 free tier).
-- Custom domain **[DECIDE]** (e.g. `sudoku.<yourdomain>`), or the free
-  `*.workers.dev` URL to begin with.
-- Needed from you: a Cloudflare account, an API token stored as a GitHub
-  Actions secret, and (for option B) an email provider API key and
-  Google/Apple OAuth credentials, entered as Worker secrets — never in the repo.
+- One Worker (`sudoku`) serves the app and `/api/*`, with the D1 database
+  `sudoku` bound as `DB`. Free plans for both are enough.
+- Live at https://sudoku.berit.workers.dev. Custom domain **[DECIDE]**,
+  e.g. `sudoku.brouer.com`.
+- **Email**: sent through Resend from `sudoku@brouer.com` (Worker variable
+  `MAIL_FROM`). Needs brouer.com verified in Resend (DNS records) and the
+  Resend API key stored as the Worker secret `RESEND_API_KEY`.
+- **Deploys**: GitHub Actions on push to `main` (needs the
+  `CLOUDFLARE_API_TOKEN` repository secret). Schema changes:
+  `npm run db:migrate`. Top up daily puzzles before 2027-12-30 with
+  `npm run seed-daily -- --from 2027-12-31`.
 - Backups: D1 Time Travel (point-in-time restore).
 
 ## 9. Design
@@ -193,16 +208,12 @@ Playing without signing in stays possible; scores are then local only.
    validation, leaderboards, groups, profile & account deletion.
 5. **M5 – Launch**: custom domain, privacy policy, icons, playtest tuning.
 
-Status: M1–M3 done; live at https://sudoku.berit.workers.dev. Engine in `src/engine` (the Swift `SudokuCore`
+Status: M1–M4 done; live at https://sudoku.berit.workers.dev. Engine in `src/engine` (the Swift `SudokuCore`
 package from v1 has been removed). `npm run calibrate` reports generation
 speed and technique usage per level.
 
 ## 11. Open Questions
 
-1. Scoreboard identity: A nickname / **B sign-in (rec.)** / C private groups (rec. with B).
-2. Public global board, private groups only, or both?
-3. Sign-in methods: email magic link, Google, Apple (Apple needs a paid
-   Apple Developer account).
-4. Scoring formula and par times (§7.2).
-5. Domain name.
-6. App name.
+1. Scoring formula and par times (§7.2), after some playtesting.
+2. Custom domain (e.g. `sudoku.brouer.com`).
+3. App name.
