@@ -1,171 +1,204 @@
-# Sudoku for iPhone — Product & Technical Spec
+# Sudoku (Web) — Product & Technical Spec
 
-Status: **Draft v1 — for review before any code is written.**
+Status: **Draft v2 — web app, replaces the iPhone-native v1. For review before building.**
 Items marked **[DECIDE]** are open questions with a recommended default.
 
 ## 1. Goals
 
-A clean, fast, offline Sudoku game for iPhone with four difficulty levels:
-**Novice, Normal, Experienced, Hard**. Every puzzle has exactly one solution
-and is solvable by logic alone (no guessing).
+A clean, fast Sudoku game that runs in any modern browser — iPhone, Android,
+Mac, Windows — and can be installed to the home screen as an app (PWA).
+Four difficulty levels: **Novice, Normal, Experienced, Hard**. Every puzzle has
+exactly one solution and is solvable by logic alone (no guessing).
+A **scoreboard** lets players compare results.
 
-Non-goals (v1): multiplayer, accounts/cloud sync, ads, in-app purchases,
-iPad/Mac/Watch layouts, daily-challenge server.
+Non-goals (v1): native App Store / Play Store apps (possible later via a
+wrapper such as Capacitor), real-time multiplayer, ads, payments.
 
 ## 2. Platform & Stack
 
-- iOS 17+, iPhone only (portrait; landscape locked off in v1).
-- Swift 5.10+, SwiftUI, `@Observable` view models.
-- Persistence: `Codable` JSON in Application Support (current game, stats,
-  settings). No backend, no network, no third-party dependencies.
-- Tests: XCTest (engine) + a small XCUITest smoke test.
-- Project layout: Xcode project generated from `project.yml` (XcodeGen) so it
-  is diff-friendly. **[DECIDE]** Plain `.xcodeproj` instead? Default: XcodeGen.
-- Note: iOS apps can only be built/run with Xcode on macOS. The engine is
-  pure Swift Package code (`SudokuCore`) so it can be built and unit-tested
-  on Linux too.
+| Concern | Choice |
+|---|---|
+| Language | TypeScript (strict) |
+| UI | React + Vite |
+| Styling / components | Tailwind CSS + shadcn/ui (menus, dialogs, settings, stats); custom board & number pad |
+| Engine | Pure TypeScript module (`src/engine`), no DOM dependencies, runs in a Web Worker |
+| Offline / install | PWA: service worker + web app manifest (vite-plugin-pwa) |
+| Local storage | IndexedDB for the current game, settings, local stats, pending score submissions |
+| Hosting | **Cloudflare Workers with static assets** (serves the app *and* the API from one deploy) |
+| Backend (scoreboard) | Cloudflare Worker API + **Cloudflare D1** (SQLite) |
+| Tests | Vitest (engine + API), Playwright (smoke test on a mobile viewport) |
+| CI / deploy | GitHub Actions → `wrangler deploy` on push to `main`; preview deploys for branches |
+
+Browser support: last two versions of Safari (iOS/macOS), Chrome, Firefox, Edge.
 
 ## 3. Difficulty Levels
 
-Difficulty is defined by **the hardest solving technique required** plus the
-**number of givens**, not by givens alone. The generator grades each puzzle
-with a human-style logic solver.
+Difficulty = **hardest solving technique required** + **number of givens**.
+The generator grades each puzzle with a human-style logic solver.
 
 | Level | Givens | Techniques required (cumulative) |
 |---|---|---|
 | Novice | 40–45 | Naked single, hidden single |
 | Normal | 32–39 | + Naked/hidden pairs, pointing pairs / box-line reduction |
 | Experienced | 27–31 | + Naked/hidden triples, X-Wing |
-| Hard | 22–26 | + Swordfish, XY-Wing, simple coloring (no trial-and-error) |
+| Hard | 22–26 | + Swordfish, XY-Wing, simple colouring (no trial-and-error) |
 
-A puzzle is accepted for a level only if its hardest required technique
-matches that level's tier (and it's within the given-count range).
+Ranges will be calibrated on ≥1000 generated puzzles per level.
 
 ## 4. Core Gameplay
 
-- 9×9 grid, 3×3 boxes, digits 1–9.
-- Tap a cell to select; tap a digit on the number pad to fill.
-- **Pencil notes** toggle: tap digits to add/remove candidates in a cell.
-- **Erase** clears the selected cell (value and notes).
-- **Undo / Redo** unlimited within a game.
-- **Hint** (limited per game, see §6): reveals the next logical step,
-  explaining the technique ("Hidden single: 7 can only go here in row 4").
-  Two taps: first highlights the relevant cells, second fills the value.
-- **Pause**: hides the grid and stops the timer; auto-pauses on app
-  background.
-- Givens are locked and styled differently from player entries.
-- Completion: all cells correct → celebratory screen with time, mistakes,
-  hints used, and best-time comparison.
-
-### Highlighting (each toggleable in Settings)
-- Same row / column / box as the selected cell.
-- All cells containing the same digit as the selected cell.
-- Conflicts (duplicate digit in a unit) shown in red.
-- Number pad digits grayed out once all nine are placed.
-
-### Mistake handling
-- **Mistake checking** setting: *Instant* (wrong entry flagged immediately and
-  counted) or *Off* (no feedback until the player taps Check or finishes).
-- Default: Instant, with a mistake counter. **[DECIDE]** Add a 3-strikes
-  game-over mode? Default: no — counter is informational only.
+- 9×9 grid; tap a cell, tap a digit. Physical keyboard supported on desktop
+  (arrows to move, 1–9 to enter, N for notes, Backspace to erase, Ctrl/Cmd+Z undo).
+- **Pencil notes**, **Erase**, unlimited **Undo / Redo**.
+- **Hint**: names the technique and highlights the cells; second tap fills
+  the value. Unlimited on Novice/Normal, 3 per game on Experienced/Hard.
+- **Pause** hides the grid and stops the timer; auto-pause when the tab is hidden.
+- **Mistake checking**: *Instant* (flag + count, default) or *Off*.
+  Mistakes are informational — no game-over.
+- **Highlighting** (each toggleable): row/column/box, same digit, conflicts;
+  number-pad digits disabled once all nine are placed.
+- Completion screen: time, mistakes, hints, score (§7), personal best,
+  and rank if submitted to the scoreboard.
 
 ## 5. Screens
 
-1. **Home** — "Continue" (if a game is in progress, showing level + elapsed
-   time), four level buttons, Stats, Settings.
-2. **Game** — top bar (back, level name, timer, pause), grid, tool row
-   (Undo, Erase, Notes, Hint), number pad (1–9).
-3. **Pause overlay** — Resume, New Game, Quit.
-4. **Win** — summary, "New game (same level)", "Home".
-5. **Stats** — per level: games started/won, win %, best time, average time,
-   current & best win streak. Reset-stats option.
-6. **Settings** — highlight toggles, mistake checking, timer visibility,
-   haptics, sounds, theme (System/Light/Dark), left-handed number pad
-   layout, "How to play".
-7. **How to play** — short rules + a one-page glossary of the techniques
-   used by each level.
+1. **Home** — Continue, four level buttons, Daily Puzzle, Scoreboard, Stats, Settings.
+2. **Game** — top bar (back, level, timer, pause), board, tools
+   (Undo, Erase, Notes, Hint), number pad.
+3. **Pause** (dialog) and **Win** (dialog / bottom sheet on phones).
+4. **Scoreboard** — tabs: Daily, This week, All time; filter by level;
+   your own row pinned.
+5. **Stats** — per level: played, won, win %, best/average time, streaks.
+6. **Profile** — display name, avatar colour, sign in/out, delete account.
+7. **Settings** — highlights, mistake checking, timer visibility, sound,
+   theme (System/Light/Dark), left-handed pad, How to play.
 
-## 6. Hints
+## 6. Puzzle Engine (`src/engine`)
 
-- Novice/Normal: unlimited hints. Experienced/Hard: 3 per game.
-  **[DECIDE]** Default as stated; used hints are shown on the win screen and
-  don't block a "win", but a best time is only recorded for hint-free games.
-- Hints come from the same logic solver as grading, so a hint always names a
-  real technique and is never a guess.
+Same design as before, ported to TypeScript:
 
-## 7. Puzzle Engine (`SudokuCore` Swift package)
+1. **Backtracking solver** with bitmask candidates + fewest-candidates-first;
+   `countSolutions(limit = 2)` proves uniqueness.
+2. **Logic solver**: techniques in increasing difficulty, records each step
+   → used for grading *and* hint text.
+3. **Generator**: shuffled base grid → remove 180°-symmetric pairs while
+   unique → grade → retry until the target level is hit.
+4. **Seeded RNG** (SplitMix64 via `BigInt` or a 32-bit equivalent such as
+   sfc32/mulberry32) — a puzzle is fully reproducible from `(engineVersion, level, seed)`.
+5. **Pool**: a generator Web Worker keeps ~5 puzzles per level ready in
+   IndexedDB; a bundled JSON of ~50 per level is the offline/first-run fallback.
 
-1. **Solver (backtracking + bitmask)** — counts solutions (stops at 2) to
-   guarantee uniqueness.
-2. **Logic solver** — applies techniques in order of difficulty, recording
-   which were needed; used for grading and hints.
-3. **Generator** — fill a random complete grid, remove cells in a random
-   symmetric (180° rotational) order while uniqueness holds, then grade;
-   retry until the target level is hit.
-4. **Puzzle pool** — to keep "New Game" instant, generate puzzles on a
-   background task and keep a small buffer (≈5 per level) persisted on disk;
-   ship ~50 pre-generated puzzles per level in the bundle as a fallback.
-   Hard puzzles are the slowest to find, so this matters most there.
-5. **Seeded RNG** so puzzles are reproducible in tests and by a puzzle ID
-   (shown in the pause menu; lets a user re-enter a known puzzle later).
+Targets: New Game < 300 ms; Hard generation < 3 s on a mid-range phone, off
+the main thread.
 
-Acceptance targets: New Game starts in <300 ms from the pool; generation of
-a Hard puzzle <3 s on an iPhone 12-class device in the background.
+## 7. Scoreboard
 
-## 8. Data Model (sketch)
+### 7.1 What it is
+Players see how they rank against others on:
+- **Daily Puzzle** — one puzzle per level per day, the same for everyone.
+  This is the only truly fair comparison (same puzzle → time is comparable).
+- **Weekly / All-time points** — accumulated across all completed games.
 
-```swift
-struct Puzzle: Codable { let id: String; let level: Level
-                         let givens: [UInt8]   // 81, 0 = empty
-                         let solution: [UInt8] }
-struct GameState: Codable { var puzzle: Puzzle
-                            var entries: [UInt8]          // 81
-                            var notes: [UInt16]           // 81 bitmasks
-                            var history: [Move]           // undo/redo
-                            var elapsed: TimeInterval
-                            var mistakes: Int
-                            var hintsUsed: Int }
-enum Level: String, Codable { case novice, normal, experienced, hard }
-```
+### 7.2 Scoring
+`score = base[level] × timeFactor − 50×hintsUsed − 10×mistakes`, minimum 0.
 
-Autosave after every move and on backgrounding; "Continue" restores exactly.
-One in-progress game at a time. **[DECIDE]** Allow one per level? Default: one.
+| Level | base | par time |
+|---|---|---|
+| Novice | 100 | 6 min |
+| Normal | 250 | 12 min |
+| Experienced | 500 | 20 min |
+| Hard | 1000 | 30 min |
 
-## 9. Design & Feel
+`timeFactor = clamp(par / time, 0.5, 2.0)`. Daily leaderboard ranks by
+time (ties → fewer mistakes), with hints disqualifying from the daily ranking.
+**[DECIDE]** Numbers are placeholders to tune after playtesting.
 
-- Native, minimal look; SF Pro / SF Rounded for digits; large tap targets
-  (min 44 pt); thicker lines on box borders.
-- Light/Dark mode; accent color per level (e.g. green / blue / orange / red)
-  used sparingly on the level badge.
-- Haptics: light tap on entry, error haptic on mistake, success on win.
-  Subtle sounds, off by default. **[DECIDE]**
-- Dynamic Type support for non-grid text; VoiceOver labels per cell
-  ("Row 3, column 5, 7, given" / "empty, notes 1 4 9").
-- Smooth, short animations (cell fill, row/col/box completion pulse).
+### 7.3 Who the "users" are — **[DECIDE]**
+| Option | How it works | Effort | Notes |
+|---|---|---|---|
+| **A. Nickname only** | Pick a name; device gets a secret token | Low | Lose the token (clear browser data, new phone) → lose the identity. Names can be impersonated. |
+| **B. Sign-in (recommended)** | Email magic link and/or "Sign in with Google / Apple" | Medium | Same player across phone + laptop; stats backed up to the server; needs an email-sending service and OAuth app registrations. |
+| **C. Private groups** | Either A or B, plus invite codes for family/friends boards | +Low on top | Keeps the board among people you know; avoids moderating a public board. |
+
+Recommended: **B + C** — sign in once, play on any device, and create a
+private group (e.g. "Family") alongside an optional global board.
+Playing without signing in stays possible; scores are then local only.
+
+### 7.4 Backend requirements
+- **API** (Cloudflare Worker, same deploy as the app):
+  - `POST /api/auth/*` — sign-in flows, session cookie (HttpOnly, Secure, SameSite=Lax).
+  - `GET  /api/daily/:date/:level` — the daily seed.
+  - `POST /api/games/start` → server-signed ticket `{puzzleId, startedAt}`.
+  - `POST /api/games/finish` — submit the final grid + ticket + client stats.
+  - `GET  /api/leaderboard?board=daily|weekly|alltime&level=&group=`
+  - `POST /api/groups`, `POST /api/groups/:code/join`, `DELETE /api/me`.
+- **Database (D1)**: `users`, `sessions`, `groups`, `group_members`,
+  `games` (user, level, puzzle id/seed, started_at, finished_at, time,
+  mistakes, hints, score), indexes for leaderboard queries.
+- **Validation / anti-cheat** (good-enough, not bullet-proof):
+  - Server regenerates the puzzle from its seed and checks the submitted
+    grid is the correct solution.
+  - Time is bounded by the server-issued start ticket (can't claim a time
+    shorter than finish − start), and implausibly fast solves are flagged.
+  - Rate limiting per user/IP; one daily submission per level per user.
+  - Daily seeds are only revealed on the day.
+  - Honest caveat: a determined cheater can still run a solver; private
+    groups make this matter much less.
+- **Offline**: finished games are queued in IndexedDB and submitted when
+  back online (daily entries only count if started via a server ticket).
+- **Engine versioning**: the server and client must generate identical
+  puzzles from a seed, so the engine is shared code and puzzles store
+  `engineVersion`.
+
+### 7.5 Privacy & safety
+- Store the minimum: display name, email (if option B), game results.
+- Privacy policy page; "Delete my account and data" in Profile (GDPR).
+- Display-name filter for offensive words; report/hide on public boards.
+- No third-party analytics or tracking in v1.
+
+## 8. Hosting & Ops (Cloudflare)
+
+- One Cloudflare Worker serves static assets + `/api/*`; D1 database bound to it.
+- Free plan is enough to start (Workers free tier, D1 free tier).
+- Custom domain **[DECIDE]** (e.g. `sudoku.<yourdomain>`), or the free
+  `*.workers.dev` URL to begin with.
+- Needed from you: a Cloudflare account, an API token stored as a GitHub
+  Actions secret, and (for option B) an email provider API key and
+  Google/Apple OAuth credentials, entered as Worker secrets — never in the repo.
+- Backups: D1 Time Travel (point-in-time restore).
+
+## 9. Design
+
+- shadcn/ui on a neutral palette; one accent colour per level
+  (green / blue / orange / red) used on badges only.
+- Custom high-contrast board: thick box borders, notes in a 3×3 mini-grid,
+  clear states for selected / peer / same-digit / conflict / given.
+- Touch targets ≥ 44 px; number pad within thumb reach; left-handed option.
+- System font stack (nothing to download); light/dark via CSS variables.
+- Accessible: keyboard play, ARIA labels per cell, respects reduced motion.
+- Note: iPhone Safari has no vibration API, so haptics are Android-only.
 
 ## 10. Milestones
 
-1. **M1 – Engine**: `SudokuCore` solver, uniqueness check, generator, logic
-   solver + grading, full unit tests, calibrate level thresholds on ≥1000
-   generated puzzles per level.
-2. **M2 – Playable app**: Home, Game screen, notes, undo/redo, autosave,
-   win screen.
-3. **M3 – Polish**: hints, highlighting options, settings, stats, haptics,
-   dark mode, accessibility, How to play.
-4. **M4 – Ship prep**: app icon, launch screen, bundled puzzle pool, App
-   Store metadata, TestFlight build.
+1. **M1 – Engine**: TS solver, generator, logic solver + grading, tests,
+   level calibration.
+2. **M2 – Playable app**: Home, Game, notes, undo/redo, autosave, Win,
+   PWA offline, deployed to Cloudflare.
+3. **M3 – Polish**: hints, highlights, settings, local stats, dark mode,
+   accessibility, How to play.
+4. **M4 – Scoreboard**: D1 schema, auth, daily puzzle, submission +
+   validation, leaderboards, groups, profile & account deletion.
+5. **M5 – Launch**: custom domain, privacy policy, icons, playtest tuning.
 
-## 11. Open Questions Summary
+The Swift `SudokuCore` package from v1 is superseded and will be removed
+when the TypeScript engine lands.
 
-1. Xcode project: XcodeGen (default) vs. hand-maintained `.xcodeproj`.
-2. Mistake mode: informational counter (default) vs. 3-strikes.
-3. Hint limits per level and best-time eligibility (as in §6).
-4. One saved game total (default) vs. one per level.
-5. Sounds on/off by default (default: off).
-6. App name / bundle ID (placeholder: "Sudoku", `com.example.sudoku`).
-7. Minimum iOS version (default 17).
+## 11. Open Questions
 
-## 12. Out of Scope / Future Ideas
-
-Daily puzzle, iCloud sync, Game Center leaderboards, iPad layout, themes,
-puzzle import by photo, widgets, a fifth "Expert/Extreme" level.
+1. Scoreboard identity: A nickname / **B sign-in (rec.)** / C private groups (rec. with B).
+2. Public global board, private groups only, or both?
+3. Sign-in methods: email magic link, Google, Apple (Apple needs a paid
+   Apple Developer account).
+4. Scoring formula and par times (§7.2).
+5. Domain name.
+6. App name.
