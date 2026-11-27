@@ -1,4 +1,4 @@
-.build/
-*.xcodeproj/xcuserdata/
-.swiftpm/
-DerivedData/
+node_modules/
+dist/
+.wrangler/
+.dev.vars

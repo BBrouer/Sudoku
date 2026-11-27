@@ -190,8 +190,9 @@ Playing without signing in stays possible; scores are then local only.
    validation, leaderboards, groups, profile & account deletion.
 5. **M5 – Launch**: custom domain, privacy policy, icons, playtest tuning.
 
-The Swift `SudokuCore` package from v1 is superseded and will be removed
-when the TypeScript engine lands.
+Status: M1 engine implemented in `src/engine` (the Swift `SudokuCore`
+package from v1 has been removed). `npm run calibrate` reports generation
+speed and technique usage per level.
 
 ## 11. Open Questions
 
