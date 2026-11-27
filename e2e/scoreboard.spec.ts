@@ -44,7 +44,7 @@ test('sign in, create a group, invite a friend, play the daily puzzle and see th
   await ann.clock.fastForward(40_000);
   for (let i = 0; i < 81; i++) {
     // Hint is disabled once the puzzle is solved (the win dialog follows).
-    const hint = ann.getByRole('button', { name: 'Hint' });
+    const hint = ann.getByRole('button', { name: 'Hint', includeHidden: true });
     if (await hint.isDisabled()) break;
     await hint.click();
     await ann.getByRole('status').getByRole('button').first().click();

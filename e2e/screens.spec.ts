@@ -46,7 +46,7 @@ test('solving a game with hints records stats, then settings from pause returns 
 
   for (let i = 0; i < 81; i++) {
     // Hint is disabled once the puzzle is solved (the win dialog follows).
-    const hint = page.getByRole('button', { name: 'Hint' });
+    const hint = page.getByRole('button', { name: 'Hint', includeHidden: true });
     if (await hint.isDisabled()) break;
     await hint.click();
     await page.getByRole('status').getByRole('button').first().click();
