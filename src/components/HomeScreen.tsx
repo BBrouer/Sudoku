@@ -1,0 +1,129 @@
+import { ChevronRight, Play } from 'lucide-react';
+import { useState } from 'react';
+import { LEVELS, type Level } from '@/engine';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import type { GameState } from '@/game/state';
+import { LEVEL_INFO } from '@/lib/levels';
+import { cn, formatTime } from '@/lib/utils';
+
+interface HomeScreenProps {
+  saved: GameState | null;
+  onContinue: () => void;
+  onNewGame: (level: Level) => void;
+}
+
+export function HomeScreen({ saved, onContinue, onNewGame }: HomeScreenProps) {
+  const [confirmLevel, setConfirmLevel] = useState<Level | null>(null);
+  const inProgress = saved && !saved.completed ? saved : null;
+
+  const start = (level: Level) => {
+    if (inProgress && inProgress.undo.length > 0) setConfirmLevel(level);
+    else onNewGame(level);
+  };
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <header className="flex flex-col items-center gap-2 pt-4">
+        <Logo />
+        <h1 className="text-3xl font-bold tracking-tight">Sudoku</h1>
+      </header>
+
+      {inProgress && (
+        <button
+          type="button"
+          onClick={onContinue}
+          className="flex items-center gap-4 rounded-xl bg-primary p-4 text-left text-primary-foreground shadow-sm transition-opacity active:opacity-90"
+        >
+          <span className="flex size-10 items-center justify-center rounded-full bg-primary-foreground/15">
+            <Play className="size-5" />
+          </span>
+          <span className="flex-1">
+            <span className="block font-semibold">Continue</span>
+            <span className="block text-sm opacity-75">
+              {LEVEL_INFO[inProgress.puzzle.level].label} · {formatTime(inProgress.elapsedMs)}
+            </span>
+          </span>
+          <ChevronRight className="size-5 opacity-60" />
+        </button>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="px-1 text-sm font-medium text-muted-foreground">New game</h2>
+        {LEVELS.map((level) => {
+          const info = LEVEL_INFO[level];
+          return (
+            <button
+              key={level}
+              type="button"
+              onClick={() => start(level)}
+              className="flex items-center gap-4 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-accent active:bg-accent"
+            >
+              <span className={cn('size-3 rounded-full', info.bg)} aria-hidden />
+              <span className="flex-1">
+                <span className="block font-semibold">{info.label}</span>
+                <span className="block text-sm text-muted-foreground">{info.blurb}</span>
+              </span>
+              <ChevronRight className="size-5 text-muted-foreground" />
+            </button>
+          );
+        })}
+      </section>
+
+      <p className="mt-auto text-center text-xs text-muted-foreground">
+        Works offline. Add it to your home screen to play like an app.
+      </p>
+
+      <Dialog open={confirmLevel !== null} onOpenChange={(open) => !open && setConfirmLevel(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Start a new game?</DialogTitle>
+            <DialogDescription>Your current game will be lost.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              size="lg"
+              onClick={() => {
+                if (confirmLevel) onNewGame(confirmLevel);
+                setConfirmLevel(null);
+              }}
+            >
+              New {confirmLevel ? LEVEL_INFO[confirmLevel].label : ''} game
+            </Button>
+            <Button size="lg" variant="outline" onClick={() => setConfirmLevel(null)}>
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <svg viewBox="0 0 48 48" className="size-14" aria-hidden>
+      <rect x="2" y="2" width="44" height="44" rx="10" className="fill-primary" />
+      {[0, 1, 2].flatMap((r) =>
+        [0, 1, 2].map((c) => (
+          <rect
+            key={`${r}${c}`}
+            x={9 + c * 10.5}
+            y={9 + r * 10.5}
+            width="9"
+            height="9"
+            rx="2"
+            className={(r + c) % 2 ? 'fill-primary-foreground/35' : 'fill-primary-foreground'}
+          />
+        )),
+      )}
+    </svg>
+  );
+}
