@@ -30,11 +30,14 @@ test('start a game, play, undo, and continue after reload', async ({ page }) => 
   await expect(page.getByRole('status')).toBeVisible();
   await page.getByRole('status').getByRole('button').first().click();
 
-  // Autosave + Continue.
+  // Autosave + Continue restores the exact board (values and notes).
+  const labels = () => page.getByRole('gridcell').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  const before = await labels();
   await page.waitForTimeout(600);
   await page.reload();
   await page.getByRole('button', { name: /Continue/ }).click();
-  await expect(page.getByRole('gridcell', { name: new RegExp(`^${position}, empty`) })).toContainText('3');
+  await expect(cells).toHaveCount(81);
+  expect(await labels()).toEqual(before);
   await page.screenshot({ path: test.info().outputPath('game.png') });
 });
 
