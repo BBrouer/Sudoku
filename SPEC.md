@@ -190,7 +190,7 @@ Playing without signing in stays possible; scores are then local only.
    validation, leaderboards, groups, profile & account deletion.
 5. **M5 – Launch**: custom domain, privacy policy, icons, playtest tuning.
 
-Status: M1 engine done; M2 playable app built (deploy pending). Engine in `src/engine` (the Swift `SudokuCore`
+Status: M1 engine done; M2 playable app live at https://sudoku.berit.workers.dev. Engine in `src/engine` (the Swift `SudokuCore`
 package from v1 has been removed). `npm run calibrate` reports generation
 speed and technique usage per level.
 
