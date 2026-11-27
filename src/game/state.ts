@@ -61,6 +61,21 @@ export function isGiven(state: GameState, cell: number): boolean {
   return grids(state.puzzle).givens[cell] !== 0;
 }
 
+/** Cells whose digit also appears elsewhere in the same row, column or box. */
+export function conflicts(state: GameState): Set<number> {
+  const out = new Set<number>();
+  for (let i = 0; i < 81; i++) {
+    const v = state.values[i];
+    if (v && PEERS[i].some((p) => state.values[p] === v)) out.add(i);
+  }
+  return out;
+}
+
+/** Every cell is filled but the grid isn't the solution. */
+export function isFilledWrong(state: GameState): boolean {
+  return !state.completed && state.values.every((v) => v !== 0);
+}
+
 export function isWrong(state: GameState, cell: number): boolean {
   const v = state.values[cell];
   return v !== 0 && v !== grids(state.puzzle).solution[cell];
@@ -102,16 +117,20 @@ function change(state: GameState, cell: number, value: number, notes: number): C
   };
 }
 
-/** Places a digit; entering the digit already in the cell clears it. */
-export function enterDigit(state: GameState, cell: number, digit: number): GameState {
+/**
+ * Places a digit; entering the digit already in the cell clears it. With
+ * `autoRemoveNotes`, the digit is also removed from the notes of every peer.
+ */
+export function enterDigit(state: GameState, cell: number, digit: number, autoRemoveNotes = true): GameState {
   if (state.completed || isGiven(state, cell)) return state;
   if (state.values[cell] === digit) return erase(state, cell);
 
   const move: Move = [change(state, cell, digit, 0)];
-  // Placing a digit removes it from the notes of every peer.
   const bit = 1 << digit;
-  for (const p of PEERS[cell]) {
-    if (state.notes[p] & bit) move.push(change(state, p, state.values[p], state.notes[p] & ~bit));
+  if (autoRemoveNotes) {
+    for (const p of PEERS[cell]) {
+      if (state.notes[p] & bit) move.push(change(state, p, state.values[p], state.notes[p] & ~bit));
+    }
   }
   const next = commit(state, move);
   const wrong = digit !== grids(state.puzzle).solution[cell];

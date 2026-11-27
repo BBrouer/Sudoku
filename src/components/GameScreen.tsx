@@ -21,14 +21,16 @@ import {
   erase,
   getHint,
   hintsLeft,
+  isFilledWrong,
+  isWrong,
   recordHint,
   redo,
   tick,
   toggleNote,
   undo,
 } from '@/game/state';
-import { loadBestTime, saveBestTime } from '@/game/storage';
 import { LEVEL_INFO } from '@/lib/levels';
+import { useSettings } from '@/lib/settings-context';
 import { cn, formatTime } from '@/lib/utils';
 
 interface GameScreenProps {
@@ -36,24 +38,33 @@ interface GameScreenProps {
   update: (fn: (game: GameState) => GameState) => void;
   onHome: () => void;
   onNewGame: () => void;
+  onOpen: (screen: 'settings' | 'help') => void;
+  /** Records the win and reports the best time for the level. */
+  onComplete: (game: GameState) => Promise<WinInfo>;
+  /** Open paused, e.g. when coming back from Settings. */
+  startPaused?: boolean;
 }
 
-interface WinInfo {
-  best: number | undefined;
+export interface WinInfo {
+  best: number | null;
   isNewBest: boolean;
 }
 
-export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps) {
+export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete, startPaused }: GameScreenProps) {
+  const { settings } = useSettings();
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(Boolean(startPaused));
   const [hint, setHint] = useState<Hint | null>(null);
   const [win, setWin] = useState<WinInfo | null>(null);
   const level = LEVEL_INFO[game.puzzle.level];
   const running = !paused && !game.completed;
 
-  // Reset per-game UI state when a new puzzle starts.
+  // Reset per-game UI state when a new puzzle starts (not on first mount).
+  const puzzleId = useRef(game.puzzle.id);
   useEffect(() => {
+    if (puzzleId.current === game.puzzle.id) return;
+    puzzleId.current = game.puzzle.id;
     setSelected(null);
     setHint(null);
     setWin(null);
@@ -84,13 +95,8 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
     if (!game.completed || recorded.current === game.puzzle.id) return;
     recorded.current = game.puzzle.id;
     setHint(null);
-    void (async () => {
-      const best = await loadBestTime(game.puzzle.level);
-      const isNewBest = game.hintsUsed === 0 && (best === undefined || game.elapsedMs < best);
-      if (isNewBest) await saveBestTime(game.puzzle.level, game.elapsedMs);
-      setWin({ best: isNewBest ? game.elapsedMs : best, isNewBest });
-    })();
-  }, [game.completed, game.puzzle.id, game.puzzle.level, game.hintsUsed, game.elapsedMs]);
+    void onComplete(game).then(setWin);
+  }, [game, onComplete]);
 
   const act = useCallback(
     (fn: (g: GameState) => GameState) => {
@@ -100,12 +106,28 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
     [update],
   );
 
+  const place = useCallback(
+    (cell: number, digit: number, asNote: boolean) => {
+      if (asNote) {
+        act((g) => toggleNote(g, cell, digit));
+        return;
+      }
+      act((g) => {
+        const next = enterDigit(g, cell, digit, settings.autoRemoveNotes);
+        if (next !== g && isWrong(next, cell) && settings.haptics && settings.mistakeChecking === 'instant') {
+          navigator.vibrate?.(80);
+        }
+        return next;
+      });
+    },
+    [act, settings.autoRemoveNotes, settings.haptics, settings.mistakeChecking],
+  );
+
   const onDigit = useCallback(
     (digit: number) => {
-      if (selected === null) return;
-      act((g) => (notesMode ? toggleNote(g, selected, digit) : enterDigit(g, selected, digit)));
+      if (selected !== null) place(selected, digit, notesMode);
     },
-    [act, notesMode, selected],
+    [notesMode, place, selected],
   );
 
   const onErase = useCallback(() => {
@@ -163,8 +185,7 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
           return r * 9 + c;
         });
       } else if (digit && selected !== null) {
-        const d = Number(digit[1] ?? digit[2]);
-        act((g) => (notesMode !== e.shiftKey ? toggleNote(g, selected, d) : enterDigit(g, selected, d)));
+        place(selected, Number(digit[1] ?? digit[2]), notesMode !== e.shiftKey);
       } else if (key === 'backspace' || key === 'delete' || key === '0') {
         onErase();
       } else if (key === 'n') {
@@ -177,22 +198,24 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [act, game.completed, notesMode, onErase, selected, showHint]);
+  }, [act, game.completed, notesMode, onErase, place, selected, showHint]);
 
   const counts = digitCounts(game);
   const left = hintsLeft(game);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between">
         <Button variant="ghost" size="icon" aria-label="Home" onClick={onHome}>
           <ChevronLeft className="size-6" />
         </Button>
         <div className="flex flex-col items-center">
-          <span className={cn('text-sm font-semibold', level.text)}>{level.label}</span>
-          <span className="text-lg tabular-nums" aria-label="Time">
-            {formatTime(game.elapsedMs)}
-          </span>
+          <h1 className={cn('text-sm font-semibold', level.text)}>{level.label}</h1>
+          {settings.showTimer && (
+            <span className="text-lg tabular-nums" role="timer" aria-label={`Time ${formatTime(game.elapsedMs)}`}>
+              {formatTime(game.elapsedMs)}
+            </span>
+          )}
         </div>
         <Button
           variant="ghost"
@@ -206,7 +229,7 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
       </header>
 
       <div className="flex justify-between px-1 text-xs text-muted-foreground">
-        <span>Mistakes: {game.mistakes}</span>
+        <span>{settings.mistakeChecking === 'instant' ? `Mistakes: ${game.mistakes}` : ''}</span>
         <span>Hints: {Number.isFinite(left) ? `${left} left` : 'unlimited'}</span>
       </div>
 
@@ -223,6 +246,11 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
 
       <div className="min-h-[4.25rem]">
         {hint && <HintBanner hint={hint} onApply={applyCurrentHint} onDismiss={() => setHint(null)} />}
+        {!hint && isFilledWrong(game) && (
+          <p role="status" className="rounded-lg border bg-card p-3 text-center text-sm">
+            Not quite: some numbers are wrong. A hint will point one out.
+          </p>
+        )}
         {game.completed && !win && <p className="text-center text-sm text-muted-foreground">Solved!</p>}
       </div>
 
@@ -267,9 +295,17 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
             <Button size="lg" variant="outline" onClick={onNewGame}>
               New game
             </Button>
-            <Button size="lg" variant="ghost" onClick={onHome}>
-              Home
-            </Button>
+            <div className="grid grid-cols-3 gap-2">
+              <Button variant="ghost" onClick={() => onOpen('settings')}>
+                Settings
+              </Button>
+              <Button variant="ghost" onClick={() => onOpen('help')}>
+                Help
+              </Button>
+              <Button variant="ghost" onClick={onHome}>
+                Home
+              </Button>
+            </div>
           </DialogFooter>
           <p className="text-center text-[10px] text-muted-foreground">Puzzle {game.puzzle.id}</p>
         </DialogContent>
@@ -292,7 +328,7 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
             <dd className="text-right font-medium tabular-nums">{game.hintsUsed}</dd>
             <dt className="text-muted-foreground">Best time</dt>
             <dd className="text-right font-medium tabular-nums">
-              {win?.best !== undefined ? formatTime(win.best) : '–'}
+              {win?.best != null ? formatTime(win.best) : '–'}
             </dd>
           </dl>
           {game.hintsUsed > 0 && (
@@ -308,7 +344,7 @@ export function GameScreen({ game, update, onHome, onNewGame }: GameScreenProps)
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </main>
   );
 }
 

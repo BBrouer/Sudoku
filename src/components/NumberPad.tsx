@@ -18,7 +18,6 @@ export function NumberPad({ counts, notesMode, disabled, onDigit }: NumberPadPro
             type="button"
             disabled={disabled || left <= 0}
             onClick={() => onDigit(d)}
-            aria-label={`${notesMode ? 'Note' : 'Enter'} ${d}, ${left} left`}
             className={cn(
               'flex h-16 flex-col items-center justify-center rounded-lg bg-secondary text-secondary-foreground transition-colors active:bg-cell-selected disabled:opacity-30',
               notesMode && 'text-entry',
@@ -27,7 +26,10 @@ export function NumberPad({ counts, notesMode, disabled, onDigit }: NumberPadPro
             <span className={cn('leading-none tabular-nums', notesMode ? 'text-xl' : 'text-2xl font-medium')}>
               {d}
             </span>
-            <span className="mt-1 text-[10px] leading-none text-muted-foreground tabular-nums">{left}</span>
+            <span className="mt-1 text-[10px] leading-none text-muted-foreground tabular-nums" aria-hidden>
+              {left}
+            </span>
+            <span className="sr-only">, {left} left</span>
           </button>
         );
       })}

@@ -70,8 +70,11 @@ Ranges will be calibrated on ≥1000 generated puzzles per level.
    your own row pinned.
 5. **Stats** — per level: played, won, win %, best/average time, streaks.
 6. **Profile** — display name, avatar colour, sign in/out, delete account.
-7. **Settings** — highlights, mistake checking, timer visibility, sound,
-   theme (System/Light/Dark), left-handed pad, How to play.
+7. **Settings** — theme (System/Light/Dark), timer visibility, mistake
+   checking, vibrate on mistakes (Android), highlights (row/column/box, same
+   number, duplicates), automatic note removal. How to play is its own screen.
+   Sound effects and a left-handed layout were dropped: the full-width
+   number pad already suits both hands, and sound is rarely wanted for Sudoku.
 
 ## 6. Puzzle Engine (`src/engine`)
 
@@ -173,7 +176,7 @@ Playing without signing in stays possible; scores are then local only.
   (green / blue / orange / red) used on badges only.
 - Custom high-contrast board: thick box borders, notes in a 3×3 mini-grid,
   clear states for selected / peer / same-digit / conflict / given.
-- Touch targets ≥ 44 px; number pad within thumb reach; left-handed option.
+- Touch targets ≥ 44 px tall; number pad within thumb reach.
 - System font stack (nothing to download); light/dark via CSS variables.
 - Accessible: keyboard play, ARIA labels per cell, respects reduced motion.
 - Note: iPhone Safari has no vibration API, so haptics are Android-only.
@@ -190,7 +193,7 @@ Playing without signing in stays possible; scores are then local only.
    validation, leaderboards, groups, profile & account deletion.
 5. **M5 – Launch**: custom domain, privacy policy, icons, playtest tuning.
 
-Status: M1 engine done; M2 playable app live at https://sudoku.berit.workers.dev. Engine in `src/engine` (the Swift `SudokuCore`
+Status: M1–M3 done; live at https://sudoku.berit.workers.dev. Engine in `src/engine` (the Swift `SudokuCore`
 package from v1 has been removed). `npm run calibrate` reports generation
 speed and technique usage per level.
 

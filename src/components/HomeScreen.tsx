@@ -1,5 +1,5 @@
-import { ChevronRight, Play } from 'lucide-react';
-import { useState } from 'react';
+import { BarChart3, ChevronRight, CircleHelp, Play, Settings } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { LEVELS, type Level } from '@/engine';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,9 +18,10 @@ interface HomeScreenProps {
   saved: GameState | null;
   onContinue: () => void;
   onNewGame: (level: Level) => void;
+  onOpen: (screen: 'stats' | 'settings' | 'help') => void;
 }
 
-export function HomeScreen({ saved, onContinue, onNewGame }: HomeScreenProps) {
+export function HomeScreen({ saved, onContinue, onNewGame, onOpen }: HomeScreenProps) {
   const [confirmLevel, setConfirmLevel] = useState<Level | null>(null);
   const inProgress = saved && !saved.completed ? saved : null;
 
@@ -30,8 +31,8 @@ export function HomeScreen({ saved, onContinue, onNewGame }: HomeScreenProps) {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <header className="flex flex-col items-center gap-2 pt-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <header className="flex flex-col items-center gap-2">
         <Logo />
         <h1 className="text-3xl font-bold tracking-tight">Sudoku</h1>
       </header>
@@ -77,7 +78,19 @@ export function HomeScreen({ saved, onContinue, onNewGame }: HomeScreenProps) {
         })}
       </section>
 
-      <p className="mt-auto text-center text-xs text-muted-foreground">
+      <nav className="mt-auto grid grid-cols-3 gap-2" aria-label="More">
+        <NavButton label="Statistics" onClick={() => onOpen('stats')}>
+          <BarChart3 />
+        </NavButton>
+        <NavButton label="Settings" onClick={() => onOpen('settings')}>
+          <Settings />
+        </NavButton>
+        <NavButton label="How to play" onClick={() => onOpen('help')}>
+          <CircleHelp />
+        </NavButton>
+      </nav>
+
+      <p className="text-center text-xs text-muted-foreground">
         Works offline. Add it to your home screen to play like an app.
       </p>
 
@@ -103,7 +116,20 @@ export function HomeScreen({ saved, onContinue, onNewGame }: HomeScreenProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </main>
+  );
+}
+
+function NavButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-1.5 rounded-xl py-3 text-xs text-muted-foreground transition-colors hover:bg-accent active:bg-accent [&_svg]:size-5"
+    >
+      {children}
+      {label}
+    </button>
   );
 }
 

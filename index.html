@@ -11,6 +11,14 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <title>Sudoku</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      try {
+        const theme = JSON.parse(localStorage.getItem('sudoku:settings') || '{}').theme || 'system';
+        const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

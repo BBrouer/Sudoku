@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { generate } from '@/engine';
 import {
   applyHint,
+  conflicts,
+  isFilledWrong,
   digitCounts,
   enterDigit,
   erase,
@@ -65,6 +67,23 @@ describe('game state', () => {
     g = redo(g);
     expect(g.values[cell]).toBe(right);
     expect(g.notes[peer]).toBe(0);
+  });
+
+  it('keeps peer notes when auto-removal is off', () => {
+    const peer = empty.find((i) => i !== cell && Math.floor(i / 9) === Math.floor(cell / 9))!;
+    const g = enterDigit(toggleNote(newGame(puzzle), peer, right), cell, right, false);
+    expect(g.notes[peer]).toBe(1 << right);
+  });
+
+  it('finds duplicates and a full but wrong grid', () => {
+    const peer = empty.find((i) => i !== cell && Math.floor(i / 9) === Math.floor(cell / 9))!;
+    let g = enterDigit(enterDigit(newGame(puzzle), cell, right), peer, right);
+    expect(conflicts(g)).toEqual(new Set([cell, peer]));
+    expect(isFilledWrong(g)).toBe(false);
+    g = newGame(puzzle);
+    for (const i of empty) g = enterDigit(g, i, i === cell ? wrong : solution[i]);
+    expect(isFilledWrong(g)).toBe(true);
+    expect(g.completed).toBe(false);
   });
 
   it('clears redo on a new move', () => {
