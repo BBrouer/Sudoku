@@ -103,6 +103,21 @@ describe('auth', () => {
     expect((await a.call('POST', '/api/auth/request', { email: 'd@example.com' })).status).toBe(429);
   });
 
+  it('does not count failed emails against the limit', async () => {
+    const real = env;
+    env = { ...real, DEV_LOGIN: undefined, RESEND_API_KEY: undefined };
+    try {
+      const a = client();
+      for (let i = 0; i < 6; i++) {
+        expect((await a.call('POST', '/api/auth/request', { email: 'g@example.com' })).status).toBe(503);
+      }
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_tokens').first<{ n: number }>();
+      expect(n!.n).toBe(0);
+    } finally {
+      env = real;
+    }
+  });
+
   it('blocks cross-site writes and non-JSON bodies', async () => {
     const a = client();
     const cross = await a.call('POST', '/api/auth/request', { email: 'e@example.com' }, { origin: 'https://evil.test' });

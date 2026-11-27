@@ -50,16 +50,23 @@ export async function requestLogin(env: Env, rawEmail: unknown, origin: string) 
   }
 
   const token = randomToken();
+  const tokenHash = await sha256(token);
   const code = randomDigits(6);
   await env.DB.prepare(
     'INSERT INTO login_tokens (token_hash, email, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
   )
-    .bind(await sha256(token), email, await sha256(`${email}:${code}`), now, now + TOKEN_TTL_MS)
+    .bind(tokenHash, email, await sha256(`${email}:${code}`), now, now + TOKEN_TTL_MS)
     .run();
 
   const link = `${origin}/auth?token=${encodeURIComponent(token)}`;
   if (env.DEV_LOGIN === 'true') return { ok: true, dev: { token, code, link } };
-  await sendLoginEmail(env, email, code, link);
+  try {
+    await sendLoginEmail(env, email, code, link);
+  } catch (e) {
+    // An email that never went out shouldn't count against the hourly limit.
+    await env.DB.prepare('DELETE FROM login_tokens WHERE token_hash = ?').bind(tokenHash).run();
+    throw e;
+  }
   return { ok: true };
 }
 
