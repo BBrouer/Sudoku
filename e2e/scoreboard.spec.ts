@@ -51,14 +51,14 @@ test('sign in, create a group, invite a friend, play the daily puzzle and see th
   }
   const win = ann.getByRole('dialog', { name: 'Solved!' });
   await expect(win).toContainText('Your result is on your groups’ scoreboards.');
-  await expect(win).toContainText(/Score\d+ pts/);
+  await expect(win.getByRole('definition').filter({ hasText: /^\d+ pts$/ })).toBeVisible();
   await win.getByRole('button', { name: 'Home' }).click();
   await expect(ann.getByRole('button', { name: 'Daily Normal, done' })).toBeDisabled();
 
-  // Bob sees Ann on today's board (listed, not ranked: she used hints) and in the weekly points.
+  // Bob sees Ann ranked on today's board (hints add time) and in the weekly points.
   await bob.getByRole('button', { name: 'Refresh' }).click();
   await expect(bob.getByRole('region', { name: 'Scores' })).toContainText('Ann');
-  await expect(bob.getByRole('region', { name: 'Scores' })).toContainText('not ranked');
+  await expect(bob.getByRole('region', { name: 'Scores' })).toContainText(/hints?/);
   await bob.getByRole('radio', { name: 'This week' }).click();
   await expect(bob.getByRole('region', { name: 'Scores' })).toContainText(/Ann.*pts/);
   await expect(bob.getByRole('region', { name: 'Scores' })).toContainText('Bob (you)');

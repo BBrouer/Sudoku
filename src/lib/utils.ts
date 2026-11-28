@@ -5,6 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** "+30 s" under a minute, "+1:30" from a minute up. */
+export function formatPenalty(ms: number): string {
+  return ms < 60_000 ? `+${Math.round(ms / 1000)} s` : `+${formatTime(ms)}`;
+}
+
 export function formatTime(ms: number): string {
   const total = Math.floor(ms / 1000);
   const h = Math.floor(total / 3600);

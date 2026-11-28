@@ -24,6 +24,13 @@ interface GroupScreenProps {
   onLeft: () => void;
 }
 
+function dailyDetail(e: LeaderboardEntry): string {
+  const parts = [`solved in ${formatTime(e.elapsedMs!)}`];
+  if (e.hints) parts.push(`${e.hints} ${e.hints === 1 ? 'hint' : 'hints'}`);
+  if (e.mistakes) parts.push(`${e.mistakes} ${e.mistakes === 1 ? 'mistake' : 'mistakes'}`);
+  return parts.join(' · ');
+}
+
 export function GroupScreen({ group, onBack, onLeft }: GroupScreenProps) {
   const { refresh } = useAccount();
   const [board, setBoard] = useState<Board>('daily');
@@ -126,7 +133,7 @@ export function GroupScreen({ group, onBack, onLeft }: GroupScreenProps) {
           entries.map((e) => (
             <div key={e.userId} className={cn('flex items-center gap-3 p-4', e.isYou && 'bg-cell-peer')}>
               <span className="w-6 text-center text-sm font-semibold tabular-nums text-muted-foreground">
-                {e.rank ?? '–'}
+                {e.rank}
               </span>
               <span className="flex-1">
                 <span className="block font-medium">
@@ -135,12 +142,12 @@ export function GroupScreen({ group, onBack, onLeft }: GroupScreenProps) {
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   {board === 'daily'
-                    ? `${e.mistakes} ${e.mistakes === 1 ? 'mistake' : 'mistakes'}${e.hints ? ` · ${e.hints} hints (not ranked)` : ''}`
+                    ? dailyDetail(e)
                     : `${e.games} ${e.games === 1 ? 'game' : 'games'}`}
                 </span>
               </span>
               <span className="font-semibold tabular-nums">
-                {board === 'daily' ? formatTime(e.elapsedMs!) : `${e.score} pts`}
+                {board === 'daily' ? formatTime(e.totalMs!) : `${e.score} pts`}
               </span>
             </div>
           ))
@@ -149,8 +156,8 @@ export function GroupScreen({ group, onBack, onLeft }: GroupScreenProps) {
 
       <p className="px-1 text-xs text-muted-foreground">
         {board === 'daily'
-          ? 'Everyone gets the same puzzle each day. Fastest time wins; games with hints are listed but not ranked.'
-          : 'Points come from games played while signed in: harder levels and faster times score more, hints and mistakes cost a little.'}
+          ? 'Everyone gets the same puzzle each day. Fastest total time wins: each hint adds 30 seconds and each mistake 10.'
+          : 'Points come from games played while signed in: level base points × speed against par, using the total time with penalties.'}
       </p>
 
       <Button variant="ghost" className="text-destructive" onClick={() => setConfirmLeave(true)}>

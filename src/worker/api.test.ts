@@ -188,8 +188,9 @@ describe('games and leaderboards', () => {
     expect((await finish({ grid: solutionText, elapsedMs: 600_000, mistakes: 0, hints: 0 })).status).toBe(400);
 
     await backdate(gameId, 11 * 60_000);
+    // 10:00 + one mistake (10 s) = 10:10 against Normal's 12:00 par.
     const ok = await finish({ grid: solutionText, elapsedMs: 600_000, mistakes: 1, hints: 0 });
-    expect(ok.data.score).toBe(Math.round(250 * (12 / 10)) - 10);
+    expect(ok.data.score).toBe(Math.round((250 * 720) / 610));
     expect((await finish({ grid: solutionText, elapsedMs: 600_000, mistakes: 1, hints: 0 })).status).toBe(409);
   });
 
@@ -227,8 +228,8 @@ describe('games and leaderboards', () => {
       return c.call('POST', `/api/games/${gameId}/finish`, { grid: solutionText, elapsedMs, mistakes: 0, hints });
     };
     await play(ann, 500_000, 0);
-    await play(bob, 300_000, 0);
-    await play(cat, 200_000, 1);
+    await play(bob, 400_000, 0);
+    await play(cat, 380_000, 1); // + 30 s for the hint = 6:50, just behind Bob
     // Starting the same daily again is refused.
     const again = await ann.call('POST', '/api/games', { level: 'normal', givens: puzzle.givens, daily: today });
     expect(again.status).toBe(409);
@@ -236,20 +237,20 @@ describe('games and leaderboards', () => {
 
     const board = (await ann.call('GET', `/api/groups/${group.id}/leaderboard?board=daily&date=${today}&level=normal`))
       .data.entries;
-    expect(board.map((e: any) => [e.name, e.rank])).toEqual([
-      ['Bob', 1],
-      ['Ann', 2],
-      ['Cat', null], // used a hint: shown, not ranked
+    expect(board.map((e: any) => [e.name, e.rank, e.totalMs])).toEqual([
+      ['Bob', 1, 400_000],
+      ['Cat', 2, 410_000],
+      ['Ann', 3, 500_000],
     ]);
-    expect(board[1].isYou).toBe(true);
+    expect(board[2].isYou).toBe(true);
 
     const weekly = (await bob.call('GET', `/api/groups/${group.id}/leaderboard?board=weekly`)).data.entries;
     expect(weekly[0]).toMatchObject({ name: 'Bob', rank: 1, games: 1 });
-    // Points: Bob 250×2 = 500, Cat 250×2 − 50 (hint) = 450, Ann 250×1.44 = 360.
+    // Points = 250 × par 12:00 / total time: Bob 450, Cat 439, Ann 360.
     expect(weekly.map((e: any) => [e.name, e.score])).toEqual([
-      ['Bob', 500],
-      ['Cat', 450],
-      ['Ann', 360],
+      ['Bob', 450],
+      ['Cat', Math.round((250 * 720) / 410)],
+      ['Ann', Math.round((250 * 720) / 500)],
     ]);
   });
 

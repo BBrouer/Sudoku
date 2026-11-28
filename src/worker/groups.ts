@@ -1,6 +1,7 @@
 // Private groups and their leaderboards.
 
 import { LEVELS, type Level } from '../engine/types';
+import { HINT_PENALTY_MS, MISTAKE_PENALTY_MS } from '../shared/score';
 import type { User } from './auth';
 import type { Env } from './env';
 import { HttpError, randomCode } from './http';
@@ -125,10 +126,10 @@ export interface LeaderboardEntry {
   userId: string;
   name: string;
   isYou: boolean;
-  /** Null for daily entries that used hints (shown, but not ranked). */
-  rank: number | null;
-  /** Daily: solve time. */
+  rank: number;
+  /** Daily: solve time, and total time including hint and mistake penalties. */
   elapsedMs?: number;
+  totalMs?: number;
   mistakes?: number;
   hints?: number;
   /** Weekly / all time. */
@@ -159,21 +160,30 @@ export async function leaderboard(
   if (board === 'daily') {
     const date = params.get('date') ?? '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !level) throw new HttpError(400, 'Daily boards need a date and level.');
+    // Ranked by total time: solve time plus the hint and mistake penalties.
     const { results } = await env.DB.prepare(
-      `SELECT u.id, u.display_name, g.elapsed_ms, g.mistakes, g.hints
+      `SELECT u.id, u.display_name, g.elapsed_ms, g.mistakes, g.hints,
+              g.elapsed_ms + g.hints * ? + g.mistakes * ? AS total_ms
        FROM games g JOIN group_members m ON m.user_id = g.user_id JOIN users u ON u.id = g.user_id
        WHERE m.group_id = ? AND g.daily_date = ? AND g.level = ? AND g.finished_at IS NOT NULL
-       ORDER BY g.hints > 0, g.elapsed_ms, g.mistakes`,
+       ORDER BY total_ms, g.finished_at`,
     )
-      .bind(groupId, date, level)
-      .all<{ id: string; display_name: string | null; elapsed_ms: number; mistakes: number; hints: number }>();
-    let rank = 0;
-    entries = results.map((r) => ({
+      .bind(HINT_PENALTY_MS, MISTAKE_PENALTY_MS, groupId, date, level)
+      .all<{
+        id: string;
+        display_name: string | null;
+        elapsed_ms: number;
+        mistakes: number;
+        hints: number;
+        total_ms: number;
+      }>();
+    entries = results.map((r, i) => ({
       userId: r.id,
       name: name(r),
       isYou: r.id === user.id,
-      rank: r.hints > 0 ? null : ++rank,
+      rank: i + 1,
       elapsedMs: r.elapsed_ms,
+      totalMs: r.total_ms,
       mistakes: r.mistakes,
       hints: r.hints,
     }));

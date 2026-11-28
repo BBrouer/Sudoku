@@ -22,8 +22,9 @@ export interface LeaderboardEntry {
   userId: string;
   name: string;
   isYou: boolean;
-  rank: number | null;
+  rank: number;
   elapsedMs?: number;
+  totalMs?: number;
   mistakes?: number;
   hints?: number;
   score?: number;

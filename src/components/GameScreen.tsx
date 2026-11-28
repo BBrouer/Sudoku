@@ -31,7 +31,8 @@ import {
 } from '@/game/state';
 import { LEVEL_INFO } from '@/lib/levels';
 import { useSettings } from '@/lib/settings-context';
-import { cn, formatTime } from '@/lib/utils';
+import { HINT_PENALTY_MS, MISTAKE_PENALTY_MS, scoreBreakdown } from '@/shared/score';
+import { cn, formatPenalty, formatTime } from '@/lib/utils';
 
 interface GameScreenProps {
   game: GameState;
@@ -96,7 +97,7 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  // Record the result once when the puzzle is solved. Best times only count without hints.
+  // Record the result once when the puzzle is solved.
   const recorded = useRef<string | null>(null);
   useEffect(() => {
     if (!game.completed || recorded.current === game.puzzle.id) return;
@@ -209,6 +210,10 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
 
   const counts = digitCounts(game);
   const left = hintsLeft(game);
+  // Penalties shown during play; with mistake checking off, mistakes stay hidden until the end.
+  const penaltyMs =
+    game.hintsUsed * HINT_PENALTY_MS + (settings.mistakeChecking === 'instant' ? game.mistakes * MISTAKE_PENALTY_MS : 0);
+  const breakdown = scoreBreakdown(game.puzzle.level, game.elapsedMs, game.mistakes, game.hintsUsed);
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -222,8 +227,15 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
             {level.label}
           </h1>
           {settings.showTimer && (
-            <span className="text-lg tabular-nums" role="timer" aria-label={`Time ${formatTime(game.elapsedMs)}`}>
-              {formatTime(game.elapsedMs)}
+            <span className="flex items-baseline gap-1.5">
+              <span className="text-lg tabular-nums" role="timer" aria-label={`Time ${formatTime(game.elapsedMs)}`}>
+                {formatTime(game.elapsedMs)}
+              </span>
+              {penaltyMs > 0 && (
+                <span className="text-xs text-destructive tabular-nums" aria-label={`Penalty ${formatPenalty(penaltyMs)}`}>
+                  {formatPenalty(penaltyMs)}
+                </span>
+              )}
             </span>
           )}
         </div>
@@ -329,27 +341,33 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
               {level.label} puzzle{win?.isNewBest ? ' · New best time!' : ''}
             </DialogDescription>
           </DialogHeader>
-          <dl className="grid grid-cols-2 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Time</dt>
-            <dd className="text-right font-medium tabular-nums">{formatTime(game.elapsedMs)}</dd>
-            <dt className="text-muted-foreground">Mistakes</dt>
-            <dd className="text-right font-medium tabular-nums">{game.mistakes}</dd>
-            <dt className="text-muted-foreground">Hints</dt>
-            <dd className="text-right font-medium tabular-nums">{game.hintsUsed}</dd>
-            {win?.score !== undefined && (
-              <>
-                <dt className="text-muted-foreground">Score</dt>
-                <dd className="text-right font-medium tabular-nums">{win.score} pts</dd>
-              </>
-            )}
-            <dt className="text-muted-foreground">Best time</dt>
-            <dd className="text-right font-medium tabular-nums">
-              {win?.best != null ? formatTime(win.best) : '–'}
-            </dd>
-          </dl>
-          {game.hintsUsed > 0 && (
-            <p className="text-center text-xs text-muted-foreground">Best times only count games without hints.</p>
-          )}
+          <Breakdown
+            label="Time"
+            rows={[
+              ['Solve time', formatTime(breakdown.elapsedMs)],
+              ...(breakdown.hints
+                ? [[`${breakdown.hints} ${breakdown.hints === 1 ? 'hint' : 'hints'} × 30 s`, formatPenalty(breakdown.hintPenaltyMs)] as const]
+                : []),
+              ...(breakdown.mistakes
+                ? [
+                    [
+                      `${breakdown.mistakes} ${breakdown.mistakes === 1 ? 'mistake' : 'mistakes'} × 10 s`,
+                      formatPenalty(breakdown.mistakePenaltyMs),
+                    ] as const,
+                  ]
+                : []),
+            ]}
+            total={['Total time', formatTime(breakdown.totalMs)]}
+            footer={['Best time', win?.best != null ? formatTime(win.best) : '–']}
+          />
+          <Breakdown
+            label="Score"
+            rows={[
+              [`${level.label} base`, String(breakdown.base)],
+              [`Speed (par ${formatTime(breakdown.parMs)})`, `× ${breakdown.speed.toFixed(2)}`],
+            ]}
+            total={['Score', `${win?.score ?? breakdown.score} pts`]}
+          />
           {win?.submission && win.submission !== 'signed-out' && (
             <p className="text-center text-xs text-muted-foreground">
               {
@@ -375,6 +393,37 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
         </DialogContent>
       </Dialog>
     </main>
+  );
+}
+
+function Breakdown({
+  label,
+  rows,
+  total,
+  footer,
+}: {
+  label: string;
+  rows: readonly (readonly [string, string])[];
+  total: readonly [string, string];
+  footer?: readonly [string, string];
+}) {
+  return (
+    <dl aria-label={label} className="grid grid-cols-[1fr_auto] gap-y-1.5 rounded-lg bg-muted/60 p-3 text-sm">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="text-right tabular-nums">{v}</dd>
+        </div>
+      ))}
+      <dt className="border-t pt-1.5 font-semibold">{total[0]}</dt>
+      <dd className="border-t pt-1.5 text-right font-semibold tabular-nums">{total[1]}</dd>
+      {footer && (
+        <>
+          <dt className="text-muted-foreground">{footer[0]}</dt>
+          <dd className="text-right tabular-nums text-muted-foreground">{footer[1]}</dd>
+        </>
+      )}
+    </dl>
   );
 }
 

@@ -53,7 +53,10 @@ test('solving a game with hints records stats, then settings from pause returns 
   }
   const win = page.getByRole('dialog', { name: 'Solved!' });
   await expect(win).toBeVisible();
-  await expect(win).toContainText('Best times only count games without hints');
+  // Hints add 30 s each to the total time.
+  await expect(win.getByLabel('Time')).toContainText(/hints? × 30 s/);
+  await expect(win.getByLabel('Time')).toContainText('Total time');
+  await expect(win.getByLabel('Score')).toContainText(/Speed \(par 6:00\)/);
 
   await win.getByRole('button', { name: 'Home' }).click();
   await page.getByRole('button', { name: 'Statistics' }).click();
@@ -61,5 +64,5 @@ test('solving a game with hints records stats, then settings from pause returns 
   await expect(novice).toContainText('Started1');
   await expect(novice).toContainText('Won1');
   await expect(novice).toContainText('Win rate100%');
-  await expect(novice).toContainText('Best time–');
+  await expect(novice).not.toContainText('Best time–');
 });

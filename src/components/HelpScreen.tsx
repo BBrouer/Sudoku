@@ -58,6 +58,17 @@ export function HelpScreen({ onBack }: { onBack: () => void }) {
         </p>
       </Card>
 
+      <Card title="Time and score">
+        <p>
+          Your <strong>total time</strong> is the solve time plus <strong>30 seconds for each hint</strong> and{' '}
+          <strong>10 seconds for each mistake</strong>. Best times and the daily ranking use the total time.
+        </p>
+        <p>
+          <strong>Score</strong> = base points for the level (Novice 100, Normal 250, Experienced 500, Hard 1000) × speed.
+          Speed is the level’s par time (6, 12, 20 or 30 minutes) divided by your total time, between 0.5 and 2.
+        </p>
+      </Card>
+
       <section className="flex flex-col gap-2">
         <h2 className="px-1 text-sm font-medium text-muted-foreground">Techniques by level</h2>
         <p className="px-1 text-sm text-muted-foreground">

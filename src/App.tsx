@@ -13,7 +13,7 @@ import { nextPuzzle } from '@/game/puzzles';
 import { type GameState, newGame } from '@/game/state';
 import { type Stats, emptyStats, recordAbandon, recordStart, recordWin } from '@/game/stats';
 import { loadGame, loadStats, saveGame, saveStats } from '@/game/storage';
-import { localDate } from '@/shared/score';
+import { localDate, totalTime } from '@/shared/score';
 import { useAccount } from '@/lib/account-context';
 
 type ScreenName = 'home' | 'game' | 'settings' | 'help' | 'stats' | 'account' | 'group';
@@ -203,7 +203,7 @@ export function App() {
     (g: GameState): Promise<WinInfo> => {
       const known = wins.current.get(g.puzzle.id);
       if (known) return known;
-      const result = recordWin(stats, g.puzzle.level, g.elapsedMs, g.hintsUsed);
+      const result = recordWin(stats, g.puzzle.level, totalTime(g.elapsedMs, g.mistakes, g.hintsUsed));
       changeStats(() => result.stats);
       const local: WinInfo = { best: result.stats[g.puzzle.level].bestMs, isNewBest: result.isNewBest };
 

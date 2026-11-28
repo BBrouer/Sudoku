@@ -102,8 +102,11 @@ Players see how they rank against others on:
   This is the only truly fair comparison (same puzzle → time is comparable).
 - **Weekly / All-time points** — accumulated across all completed games.
 
-### 7.2 Scoring
-`score = base[level] × timeFactor − 50×hintsUsed − 10×mistakes`, minimum 0.
+### 7.2 Time and scoring
+- **Total time** = solve time + **30 s per hint** + **10 s per mistake**.
+  Every game counts; best times and the daily ranking use the total time.
+- **Score** = base points × speed, where speed = par ÷ total time, kept
+  between 0.5 and 2. The win screen shows the full breakdown.
 
 | Level | base | par time |
 |---|---|---|
@@ -112,10 +115,11 @@ Players see how they rank against others on:
 | Experienced | 500 | 20 min |
 | Hard | 1000 | 30 min |
 
-`timeFactor = clamp(par / time, 0.5, 2.0)`. Daily leaderboard ranks by
-time (ties → fewer mistakes); games with hints are listed but not ranked.
-Weekly and all-time boards sum points (weeks start Monday 00:00 UTC).
-**[DECIDE]** Numbers are placeholders to tune after playtesting.
+Daily boards rank by total time; weekly and all-time boards sum points
+(weeks start Monday 00:00 UTC). During play, the penalty so far is shown
+next to the timer (mistakes only when mistake checking is on).
+**[DECIDE]** Penalties, bases and par times are placeholders to tune after
+playtesting (`src/shared/score.ts`).
 
 ### 7.3 Who the users are (decided)
 - **Email sign-in, no passwords.** The player enters their email and gets a

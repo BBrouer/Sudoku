@@ -5,9 +5,9 @@ import { LEVELS, type Level } from '@/engine';
 export interface LevelStats {
   started: number;
   won: number;
-  /** Sum of solve times of won games, for the average. */
+  /** Sum of total times (solve time + penalties) of won games, for the average. */
   totalWonMs: number;
-  /** Fastest win without hints. */
+  /** Fastest total time (solve time + hint and mistake penalties). */
   bestMs: number | null;
   currentStreak: number;
   bestStreak: number;
@@ -45,18 +45,18 @@ export interface WinResult {
   isNewBest: boolean;
 }
 
-/** Best times only count games solved without hints. */
-export function recordWin(stats: Stats, level: Level, elapsedMs: number, hintsUsed: number): WinResult {
+/** `totalMs` is the solve time plus hint and mistake penalties (see shared/score). */
+export function recordWin(stats: Stats, level: Level, totalMs: number): WinResult {
   const s = stats[level];
-  const isNewBest = hintsUsed === 0 && (s.bestMs === null || elapsedMs < s.bestMs);
+  const isNewBest = s.bestMs === null || totalMs < s.bestMs;
   const streak = s.currentStreak + 1;
   return {
     isNewBest,
     stats: updateLevel(stats, level, () => ({
       ...s,
       won: s.won + 1,
-      totalWonMs: s.totalWonMs + elapsedMs,
-      bestMs: isNewBest ? elapsedMs : s.bestMs,
+      totalWonMs: s.totalWonMs + totalMs,
+      bestMs: isNewBest ? totalMs : s.bestMs,
       currentStreak: streak,
       bestStreak: Math.max(s.bestStreak, streak),
     })),

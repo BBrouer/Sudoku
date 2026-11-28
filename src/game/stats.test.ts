@@ -4,20 +4,22 @@ import { averageMs, emptyStats, recordAbandon, recordStart, recordWin, winRate }
 describe('stats', () => {
   it('tracks starts, wins, averages and best times', () => {
     let s = recordStart(recordStart(emptyStats(), 'hard'), 'hard');
-    let r = recordWin(s, 'hard', 600_000, 0);
+    let r = recordWin(s, 'hard', 600_000);
     expect(r.isNewBest).toBe(true);
-    r = recordWin(r.stats, 'hard', 400_000, 2); // faster, but used hints
+    r = recordWin(r.stats, 'hard', 400_000);
+    expect(r.isNewBest).toBe(true);
+    r = recordWin(r.stats, 'hard', 500_000);
     expect(r.isNewBest).toBe(false);
-    s = r.stats;
-    expect(s.hard).toMatchObject({ started: 2, won: 2, bestMs: 600_000, currentStreak: 2, bestStreak: 2 });
+    s = recordStart(r.stats, 'hard');
+    expect(s.hard).toMatchObject({ started: 3, won: 3, bestMs: 400_000, currentStreak: 3, bestStreak: 3 });
     expect(winRate(s.hard)).toBe(1);
     expect(averageMs(s.hard)).toBe(500_000);
     expect(s.novice.started).toBe(0);
   });
 
   it('resets the streak on abandon but keeps the best streak', () => {
-    let s = recordWin(emptyStats(), 'normal', 1000, 0).stats;
-    s = recordWin(s, 'normal', 1000, 0).stats;
+    let s = recordWin(emptyStats(), 'normal', 1000).stats;
+    s = recordWin(s, 'normal', 1000).stats;
     s = recordAbandon(s, 'normal');
     expect(s.normal.currentStreak).toBe(0);
     expect(s.normal.bestStreak).toBe(2);

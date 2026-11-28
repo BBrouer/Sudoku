@@ -56,7 +56,7 @@ export function StatsScreen({ stats, onReset, onBack }: StatsScreenProps) {
         );
       })}
       <p className="px-1 text-xs text-muted-foreground">
-        Best times only count games solved without hints. Stats are stored on this device.
+        Times are total times: each hint adds 30 seconds and each mistake 10. Stats are stored on this device.
       </p>
       <Button variant="outline" onClick={() => setConfirm(true)}>
         Reset statistics
