@@ -80,9 +80,12 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
     if (!running) return;
     let last = performance.now();
     const id = setInterval(() => {
+      // Work out the delta here: React may run the updater later, after
+      // `last` has moved on, which would count the second as zero.
       const now = performance.now();
-      update((g) => tick(g, now - last));
+      const delta = now - last;
       last = now;
+      update((g) => tick(g, delta));
     }, 1000);
     return () => clearInterval(id);
   }, [running, update]);

@@ -95,13 +95,18 @@ export function App() {
       .catch(() => {});
   }, [signedIn, screen]);
 
-  // Autosave, debounced; flushed when the page is hidden.
+  // Autosave within 300 ms of any change, then whatever is newest at that
+  // point. (Not a debounce: the timer changes the game every second, which
+  // would keep postponing it.) Also flushed when the page is hidden.
   const latest = useRef(game);
   latest.current = game;
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!game) return;
-    const id = setTimeout(() => void saveGame(game), 400);
-    return () => clearTimeout(id);
+    if (!game || saveTimer.current) return;
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      if (latest.current) void saveGame(latest.current);
+    }, 300);
   }, [game]);
   useEffect(() => {
     const flush = () => {
