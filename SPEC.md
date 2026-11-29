@@ -68,7 +68,12 @@ Ranges will be calibrated on ≥1000 generated puzzles per level.
 3. **Pause** (dialog) and **Win** (dialog / bottom sheet on phones).
 4. **Scoreboard** — tabs: Daily, This week, All time; filter by level;
    your own row pinned.
-5. **Stats** — per level: played, won, win %, best/average time, streaks.
+5. **Statistics** — built for learning, from the last 200 finished games on
+   this device: progress over the last 10 games vs the 10 before (clean
+   solves, hints and mistakes per game); techniques you needed hints for,
+   linking to their explanation; best total time per level; recent games
+   with a breakdown (hints and their techniques, mistakes, notes, score).
+   Later: charts of recent times, clean-solve streaks, next-level suggestion.
 6. **Profile** — display name, avatar colour, sign in/out, delete account.
 7. **Settings** — theme (System/Light/Dark), timer visibility, mistake
    checking, vibrate on mistakes (Android), highlights (row/column/box, same

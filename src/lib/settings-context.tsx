@@ -14,7 +14,9 @@ const SettingsContext = createContext<SettingsContextValue>({
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(loadSettings);
 
-  useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
 
   // Apply the theme, following the system setting when theme is "system".
   useEffect(() => {

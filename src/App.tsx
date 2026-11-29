@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type Group, api, isNetworkError } from '@/api/client';
-import { ENGINE_VERSION, type Level, type Puzzle, parseGrid, solve } from '@/engine';
+import { ENGINE_VERSION, type Level, type Puzzle, type Technique, parseGrid, solve } from '@/engine';
 import { AccountScreen } from '@/components/AccountScreen';
 import { GameScreen, type WinInfo } from '@/components/GameScreen';
 import { GroupScreen } from '@/components/GroupScreen';
@@ -11,9 +11,9 @@ import { StatsScreen } from '@/components/StatsScreen';
 import { flushPending, queueFinish } from '@/game/pending';
 import { nextPuzzle } from '@/game/puzzles';
 import { type GameState, newGame } from '@/game/state';
-import { type Stats, emptyStats, recordAbandon, recordStart, recordWin } from '@/game/stats';
-import { loadGame, loadStats, saveGame, saveStats } from '@/game/storage';
-import { localDate, totalTime } from '@/shared/score';
+import { type GameRecord, addRecord, bestByLevel, toRecord } from '@/game/history';
+import { loadGame, loadHistory, saveGame, saveHistory } from '@/game/storage';
+import { localDate } from '@/shared/score';
 import { useAccount } from '@/lib/account-context';
 
 type ScreenName = 'home' | 'game' | 'settings' | 'help' | 'stats' | 'account' | 'group';
@@ -39,7 +39,8 @@ export function App() {
   const { me, setMe } = useAccount();
   const signedIn = Boolean(me?.user);
   const [game, setGame] = useState<GameState | null>(null);
-  const [stats, setStats] = useState<Stats>(emptyStats);
+  const [history, setHistory] = useState<GameRecord[]>([]);
+  const [helpFocus, setHelpFocus] = useState<Technique | null>(null);
   const [screen, setScreen] = useState<ScreenName>('home');
   // Where Settings/Help return to, and whether the game reopens paused.
   const [returnTo, setReturnTo] = useState<ScreenName>('home');
@@ -55,9 +56,9 @@ export function App() {
   });
 
   useEffect(() => {
-    void Promise.all([loadGame(), loadStats()]).then(([saved, s]) => {
+    void Promise.all([loadGame(), loadHistory()]).then(([saved, h]) => {
       if (saved) setGame(saved);
-      setStats(s);
+      setHistory(h);
       setLoaded(true);
     });
   }, []);
@@ -116,10 +117,10 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', flush);
   }, []);
 
-  const changeStats = useCallback((fn: (s: Stats) => Stats) => {
-    setStats((s) => {
-      const next = fn(s);
-      void saveStats(next);
+  const changeHistory = useCallback((fn: (h: GameRecord[]) => GameRecord[]) => {
+    setHistory((h) => {
+      const next = fn(h);
+      void saveHistory(next);
       return next;
     });
   }, []);
@@ -128,19 +129,11 @@ export function App() {
     setGame((g) => (g ? fn(g) : g));
   }, []);
 
-  const begin = useCallback(
-    (state: GameState) => {
-      const previous = latest.current;
-      if (previous && !previous.completed && previous.undo.length > 0 && previous.puzzle.id !== state.puzzle.id) {
-        changeStats((s) => recordAbandon(s, previous.puzzle.level));
-      }
-      changeStats((s) => recordStart(s, state.puzzle.level));
-      setGame(state);
-      setReturnTo('home');
-      setScreen('game');
-    },
-    [changeStats],
-  );
+  const begin = useCallback((state: GameState) => {
+    setGame(state);
+    setReturnTo('home');
+    setScreen('game');
+  }, []);
 
   const start = useCallback(
     async (level: Level) => {
@@ -203,9 +196,11 @@ export function App() {
     (g: GameState): Promise<WinInfo> => {
       const known = wins.current.get(g.puzzle.id);
       if (known) return known;
-      const result = recordWin(stats, g.puzzle.level, totalTime(g.elapsedMs, g.mistakes, g.hintsUsed));
-      changeStats(() => result.stats);
-      const local: WinInfo = { best: result.stats[g.puzzle.level].bestMs, isNewBest: result.isNewBest };
+      const record = toRecord(g);
+      const previousBest = bestByLevel(history)[g.puzzle.level]?.totalMs ?? null;
+      const isNewBest = previousBest === null || record.totalMs < previousBest;
+      changeHistory((h) => addRecord(h, record));
+      const local: WinInfo = { best: isNewBest ? record.totalMs : previousBest, isNewBest };
 
       const submit = async (): Promise<WinInfo> => {
         if (!g.serverGameId) return { ...local, submission: signedIn ? 'local' : 'signed-out' };
@@ -231,7 +226,7 @@ export function App() {
       wins.current.set(g.puzzle.id, promise);
       return promise;
     },
-    [changeStats, signedIn, stats],
+    [changeHistory, history, signedIn],
   );
 
   const open = (target: ScreenName) => {
@@ -259,9 +254,28 @@ export function App() {
     case 'settings':
       return <SettingsScreen onBack={back} />;
     case 'help':
-      return <HelpScreen onBack={back} />;
+      return (
+        <HelpScreen
+          focus={helpFocus}
+          onBack={() => {
+            setHelpFocus(null);
+            back();
+          }}
+        />
+      );
     case 'stats':
-      return <StatsScreen stats={stats} onReset={() => changeStats(emptyStats)} onBack={back} />;
+      return (
+        <StatsScreen
+          history={history}
+          onReset={() => changeHistory(() => [])}
+          onLearn={(t) => {
+            setHelpFocus(t);
+            setReturnTo('stats');
+            setScreen('help');
+          }}
+          onBack={back}
+        />
+      );
     case 'account':
       return (
         <AccountScreen

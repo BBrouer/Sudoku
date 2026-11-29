@@ -146,7 +146,7 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
     if (game.completed || hintsLeft(game) <= 0) return;
     const h = getHint(game);
     if (h.kind === 'solved') return;
-    update(recordHint);
+    update((g) => recordHint(g, h));
     setHint(h);
     if (h.kind === 'mistake' || h.kind === 'reveal') setSelected(h.cell);
     else if (h.step.placements.length) setSelected(h.step.placements[0].cell);

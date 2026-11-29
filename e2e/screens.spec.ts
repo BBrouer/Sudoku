@@ -60,11 +60,18 @@ test('solving a game with hints records stats, then settings from pause returns 
 
   await win.getByRole('button', { name: 'Home' }).click();
   await page.getByRole('button', { name: 'Statistics' }).click();
-  const novice = page.getByRole('region', { name: 'Novice statistics' });
-  await expect(novice).toContainText('Started1');
-  await expect(novice).toContainText('Won1');
-  await expect(novice).toContainText('Win rate100%');
-  await expect(novice).not.toContainText('Best time–');
+  // Solved entirely with hints: not clean, and the techniques show up to practise.
+  await expect(page.getByRole('region', { name: /Your progress/ })).toContainText('Clean solves0/1');
+  await expect(page.getByRole('region', { name: 'Best times' })).not.toContainText(/Novice\s*not played/);
+  await expect(page.getByRole('region', { name: 'Recent games' }).locator('details')).toHaveCount(1);
+  const practise = page.getByRole('region', { name: 'Practise these' }).getByRole('button').first();
+  const technique = (await practise.locator('.font-medium').textContent())!;
+  await practise.click();
+  // How to play opens with that technique expanded.
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
+  await expect(page.locator('details[open] summary')).toHaveText(technique);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible();
 });
 
 test('a note for a digit already in the row, column or box shows as a clash', async ({ page }) => {

@@ -2,9 +2,9 @@
 // private browsing or blocked storage must never break the game.
 
 import { createStore, del, get, set } from 'idb-keyval';
-import { LEVELS, type Level, type Puzzle } from '@/engine';
+import type { Level, Puzzle } from '@/engine';
 import type { GameState } from './state';
-import { type Stats, emptyStats } from './stats';
+import type { GameRecord } from './history';
 
 const store = createStore('sudoku', 'kv');
 
@@ -25,16 +25,6 @@ export const loadPool = (level: Level) =>
 export const savePool = (level: Level, pool: Puzzle[]) =>
   safe(() => set(`pool:${level}`, pool, store), undefined);
 
-export const loadStats = () =>
-  safe(async () => {
-    const stats = await get<Stats>('stats', store);
-    if (stats) return { ...emptyStats(), ...stats };
-    // Carry over best times saved before stats existed.
-    const migrated = emptyStats();
-    for (const level of LEVELS) {
-      const best = await get<number>(`best:${level}`, store);
-      if (best !== undefined) migrated[level].bestMs = best;
-    }
-    return migrated;
-  }, emptyStats());
-export const saveStats = (stats: Stats) => safe(() => set('stats', stats, store), undefined);
+export const loadHistory = () =>
+  safe(async () => (await get<GameRecord[]>('history', store)) ?? [], [] as GameRecord[]);
+export const saveHistory = (history: GameRecord[]) => safe(() => set('history', history, store), undefined);

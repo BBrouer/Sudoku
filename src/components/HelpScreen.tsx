@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { LEVELS, type Level, TECHNIQUE_LEVEL, type Technique } from '@/engine';
 import { Screen } from '@/components/Screen';
 import { LEVEL_INFO } from '@/lib/levels';
@@ -32,7 +32,14 @@ const TECHNIQUE_HELP: Record<Technique, string> = {
 const byLevel = (level: Level) =>
   (Object.keys(TECHNIQUE_LEVEL) as Technique[]).filter((t) => TECHNIQUE_LEVEL[t] === level);
 
-export function HelpScreen({ onBack }: { onBack: () => void }) {
+export function HelpScreen({ onBack, focus }: { onBack: () => void; focus?: Technique | null }) {
+  // Opened from Statistics' "Practise these": show that technique.
+  const focused = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    // Block body on purpose: newer browsers return a value from scrollIntoView,
+    // which React would mistake for a cleanup function.
+    focused.current?.scrollIntoView({ block: 'center' });
+  }, []);
   return (
     <Screen title="How to play" onBack={onBack}>
       <Card title="The rules">
@@ -78,7 +85,12 @@ export function HelpScreen({ onBack }: { onBack: () => void }) {
           <div key={level} className="flex flex-col gap-2">
             <h3 className={cn('px-1 pt-2 text-sm font-semibold', LEVEL_INFO[level].text)}>{LEVEL_INFO[level].label}</h3>
             {byLevel(level).map((t) => (
-              <details key={t} className="group rounded-xl border bg-card">
+              <details
+                key={t}
+                ref={t === focus ? focused : undefined}
+                open={t === focus || undefined}
+                className={cn('group rounded-xl border bg-card', t === focus && 'ring-2 ring-entry')}
+              >
                 <summary className="flex cursor-pointer list-none items-center justify-between p-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
                   {TECHNIQUE_NAME[t]}
                   <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />

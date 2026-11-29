@@ -70,6 +70,10 @@ describe('game state', () => {
     expect(g.notes[peer]).toBe(0);
   });
 
+  it('remembers that notes were used', () => {
+    expect(toggleNote(newGame(puzzle), cell, 1).usedNotes).toBe(true);
+  });
+
   it('keeps peer notes when auto-removal is off', () => {
     const peer = empty.find((i) => i !== cell && Math.floor(i / 9) === Math.floor(cell / 9))!;
     const g = enterDigit(toggleNote(newGame(puzzle), peer, right), cell, right, false);
@@ -117,9 +121,13 @@ describe('game state', () => {
     for (let n = 0; n < 1000 && !g.completed; n++) {
       const hint = getHint(g);
       expect(hint.kind).not.toBe('reveal');
-      g = applyHint(recordHint(g), hint);
+      g = applyHint(recordHint(g, hint), hint);
     }
     expect(g.completed).toBe(true);
+    // The first hint pointed out the mistake; the rest each name their technique.
+    expect(g.hintTechniques).toHaveLength(g.hintsUsed - 1);
+    expect(g.hintTechniques).toContain('nakedSingle');
+    expect(g.usedNotes).toBeUndefined();
     expect(getHint(g)).toEqual({ kind: 'solved' });
   });
 

@@ -1,7 +1,7 @@
 // Game state and the pure functions that change it. Every player edit is
 // recorded as a Move (a list of cell changes) so it can be undone and redone.
 
-import { type Hint, type Level, LogicBoard, type Puzzle, findHint, parseGrid } from '@/engine';
+import { type Hint, type Level, LogicBoard, type Puzzle, type Technique, findHint, parseGrid } from '@/engine';
 import { PEERS } from '@/engine/geometry';
 
 export interface CellChange {
@@ -26,6 +26,10 @@ export interface GameState {
   serverGameId?: string;
   /** Date (YYYY-MM-DD) when this is a daily puzzle. */
   daily?: string;
+  /** The technique each hint explained (hints that only pointed out a mistake aren't listed). */
+  hintTechniques?: Technique[];
+  /** The player wrote notes themselves at some point. */
+  usedNotes?: boolean;
 }
 
 /** Hints per game; Infinity means unlimited (SPEC.md §4). */
@@ -150,7 +154,7 @@ export function enterDigit(state: GameState, cell: number, digit: number, autoRe
 
 export function toggleNote(state: GameState, cell: number, digit: number): GameState {
   if (state.completed || state.values[cell] !== 0) return state;
-  return commit(state, [change(state, cell, 0, state.notes[cell] ^ (1 << digit))]);
+  return { ...commit(state, [change(state, cell, 0, state.notes[cell] ^ (1 << digit))]), usedNotes: true };
 }
 
 export function erase(state: GameState, cell: number): GameState {
@@ -180,8 +184,9 @@ export function getHint(state: GameState): Hint {
 }
 
 /** Counts a hint as used. Called when the hint is shown, not when applied. */
-export function recordHint(state: GameState): GameState {
-  return { ...state, hintsUsed: state.hintsUsed + 1 };
+export function recordHint(state: GameState, hint?: Hint): GameState {
+  const techniques = hint?.kind === 'step' ? [...(state.hintTechniques ?? []), hint.step.technique] : state.hintTechniques;
+  return { ...state, hintsUsed: state.hintsUsed + 1, hintTechniques: techniques };
 }
 
 /** Carries out a hint on the board as a single undoable move. */
