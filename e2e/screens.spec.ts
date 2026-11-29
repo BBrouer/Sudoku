@@ -66,3 +66,30 @@ test('solving a game with hints records stats, then settings from pause returns 
   await expect(novice).toContainText('Win rate100%');
   await expect(novice).not.toContainText('Best time–');
 });
+
+test('a note for a digit already in the row, column or box shows as a clash', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Novice/ }).click();
+  // Find an empty cell and a digit already given in its row.
+  const cells = page.getByRole('gridcell');
+  const labels = await cells.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!));
+  const index = labels.findIndex((l) => l.endsWith('empty'));
+  const row = Math.floor(index / 9);
+  const given = labels
+    .slice(row * 9, row * 9 + 9)
+    .map((l) => /, (\d), given/.exec(l)?.[1])
+    .find(Boolean)!;
+  await cells.nth(index).click();
+  await page.getByRole('button', { name: 'Notes' }).click();
+  await page.getByRole('button', { name: new RegExp(`^${given} ,`) }).click();
+  await expect(cells.nth(index)).toHaveAccessibleName(new RegExp(`notes ${given} \\(${given} clashes\\)$`));
+  await expect(cells.nth(index).getByText(given, { exact: true })).toHaveClass(/text-destructive/);
+
+  // Turning off Duplicates turns the marking off too.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('switch', { name: /Duplicates/ }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(cells.nth(index)).toHaveAccessibleName(new RegExp(`notes ${given}$`));
+});

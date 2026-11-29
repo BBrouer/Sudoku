@@ -60,7 +60,11 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
       <Section title="Highlighting">
         {toggle('highlightPeers', 'Row, column and box', 'Shade the cells related to the selected one.')}
         {toggle('highlightSameDigit', 'Same numbers', 'Shade every cell with the selected number.')}
-        {toggle('highlightConflicts', 'Duplicates', 'Mark numbers that repeat in a row, column or box.')}
+        {toggle(
+          'highlightConflicts',
+          'Duplicates',
+          'Mark numbers that repeat in a row, column or box, and notes for numbers already placed there.',
+        )}
       </Section>
 
       <Section title="Notes">

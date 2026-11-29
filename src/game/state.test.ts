@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generate } from '@/engine';
 import {
   applyHint,
+  clashingNotes,
   conflicts,
   isFilledWrong,
   digitCounts,
@@ -84,6 +85,15 @@ describe('game state', () => {
     for (const i of empty) g = enterDigit(g, i, i === cell ? wrong : solution[i]);
     expect(isFilledWrong(g)).toBe(true);
     expect(g.completed).toBe(false);
+  });
+
+  it('finds notes that clash with placed digits', () => {
+    const peer = empty.find((i) => i !== cell && Math.floor(i / 9) === Math.floor(cell / 9))!;
+    let g = toggleNote(toggleNote(newGame(puzzle), cell, right), cell, wrong);
+    // Placing `wrong` in a peer without auto-removal leaves a clashing note behind.
+    g = enterDigit(g, peer, wrong, false);
+    expect(clashingNotes(g, cell)).toBe(1 << wrong);
+    expect(clashingNotes(g, peer)).toBe(0);
   });
 
   it('clears redo on a new move', () => {

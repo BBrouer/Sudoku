@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import { BOX, COL, ROW } from '@/engine/geometry';
-import { type GameState, conflicts, isGiven, isWrong } from '@/game/state';
+import { type GameState, clashingNotes, conflicts, isGiven, isWrong } from '@/game/state';
 import { useSettings } from '@/lib/settings-context';
 import { cn } from '@/lib/utils';
 
@@ -52,6 +52,9 @@ export const Board = memo(function Board({ game, selected, hintCells, hidden, on
         const same = settings.highlightSameDigit && selectedDigit !== 0 && value === selectedDigit;
         const notes = game.notes[i];
         const noteDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => notes & (1 << d));
+        // Notes for a digit already placed in the row, column or box (part of the Duplicates setting).
+        const clash = settings.highlightConflicts && notes ? clashingNotes(game, i) : 0;
+        const clashDigits = noteDigits.filter((d) => clash & (1 << d));
 
         return (
           <button
@@ -67,7 +70,7 @@ export const Board = memo(function Board({ game, selected, hintCells, hidden, on
               value
                 ? `${value}${given ? ', given' : ''}${wrong ? ', wrong' : ''}${dupe ? ', duplicate' : ''}`
                 : noteDigits.length
-                  ? `empty, notes ${noteDigits.join(' ')}`
+                  ? `empty, notes ${noteDigits.join(' ')}${clashDigits.length ? ` (${clashDigits.join(' ')} ${clashDigits.length === 1 ? 'clashes' : 'clash'})` : ''}`
                   : 'empty'
             }`}
             onClick={() => onSelect(i)}
@@ -106,6 +109,7 @@ export const Board = memo(function Board({ game, selected, hintCells, hidden, on
                     className={cn(
                       'flex items-center justify-center text-[min(2.4vw,1.6dvh,0.7rem)] leading-none text-muted-foreground tabular-nums',
                       settings.highlightSameDigit && d === selectedDigit && 'font-bold text-entry',
+                      clash & (1 << d) && 'font-semibold text-destructive',
                     )}
                   >
                     {notes & (1 << d) ? d : ''}

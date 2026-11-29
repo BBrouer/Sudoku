@@ -75,6 +75,13 @@ export function conflicts(state: GameState): Set<number> {
   return out;
 }
 
+/** The cell's notes whose digit is already placed in its row, column or box (as a bitmask). */
+export function clashingNotes(state: GameState, cell: number): number {
+  let placed = 0;
+  for (const p of PEERS[cell]) placed |= 1 << state.values[p];
+  return state.notes[cell] & placed & ~1;
+}
+
 /** Every cell is filled but the grid isn't the solution. */
 export function isFilledWrong(state: GameState): boolean {
   return !state.completed && state.values.every((v) => v !== 0);
