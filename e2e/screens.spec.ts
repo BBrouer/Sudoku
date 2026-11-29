@@ -19,7 +19,7 @@ test('hiding the timer and mistakes', async ({ page }) => {
   await page.getByRole('switch', { name: /Show timer/ }).click();
   await page.getByRole('radio', { name: 'Off' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: /Novice/ }).click();
+  await page.getByRole('button', { name: /^Novice/ }).click();
   await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(page.getByText(/Mistakes:/)).toHaveCount(0);
 });
@@ -35,7 +35,7 @@ test('how to play lists the techniques', async ({ page }) => {
 test('solving a game with hints records stats, then settings from pause returns paused', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/');
-  await page.getByRole('button', { name: /Novice/ }).click();
+  await page.getByRole('button', { name: /^Novice/ }).click();
 
   // Settings from the pause menu come back to the paused game.
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -76,7 +76,7 @@ test('solving a game with hints records stats, then settings from pause returns 
 
 test('a note for a digit already in the row, column or box shows as a clash', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /Novice/ }).click();
+  await page.getByRole('button', { name: /^Novice/ }).click();
   // Find an empty cell and a digit already given in its row.
   const cells = page.getByRole('gridcell');
   const labels = await cells.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!));

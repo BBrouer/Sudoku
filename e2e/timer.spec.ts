@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('the timer keeps real time while playing', async ({ page }) => {
   await page.clock.install();
   await page.goto('/');
-  await page.getByRole('button', { name: /Novice/ }).click();
+  await page.getByRole('button', { name: /^Novice/ }).click();
   await page.getByRole('gridcell', { name: /empty/ }).first().click();
 
   // Make a move every second (each re-renders the game) while 30 seconds pass.

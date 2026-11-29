@@ -101,6 +101,14 @@ the main thread.
 
 ## 7. Scoreboard
 
+> **Current setup (decided 2026-11-29): online features are built but switched
+> off.** The app runs fully offline and account-free; the build flag
+> `VITE_ONLINE=true` turns sign-in, groups and scoreboards back on. With it
+> off, the daily puzzle is generated on the device from the date (the same
+> on every phone, offline too) and the win screen has a **Share result**
+> button that sends a short text with the total time and score. The D1
+> database is kept, unused. Cloudflare only hosts the app's files.
+
 ### 7.1 What it is
 Players see how they rank against others on:
 - **Daily Puzzle** — one puzzle per level per day, the same for everyone.

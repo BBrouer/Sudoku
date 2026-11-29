@@ -18,13 +18,17 @@ npm run db:migrate  # apply D1 migrations to the live database
 npm run seed-daily  # generate and load daily puzzles (see SPEC.md §8)
 ```
 
+Online features (sign-in, groups, scoreboards) are switched off by default;
+build with `VITE_ONLINE=true` to turn them on. With them off the app never
+calls the API.
+
 Full stack locally (API + app, local D1, sign-in codes shown instead of emailed):
 
 ```sh
 npm run build
 npx wrangler d1 migrations apply sudoku --local
 npx tsx scripts/seed-daily.ts --days 3 --local
-npx wrangler dev --var DEV_LOGIN:true
+VITE_ONLINE=true npm run build && npx wrangler dev --var DEV_LOGIN:true
 ```
 
 If Playwright's own Chromium isn't installed, set `PLAYWRIGHT_CHROMIUM_PATH` to a

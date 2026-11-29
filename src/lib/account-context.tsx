@@ -1,5 +1,6 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { type Me, api } from '@/api/client';
+import { ONLINE } from './features';
 
 // The last known account, so the app knows who is signed in while offline.
 const CACHE_KEY = 'sudoku:me';
@@ -24,7 +25,7 @@ interface AccountValue {
 const AccountContext = createContext<AccountValue>({ me: null, setMe: () => {}, refresh: async () => {} });
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [me, setMeState] = useState<Me | null>(cached);
+  const [me, setMeState] = useState<Me | null>(() => (ONLINE ? cached() : SIGNED_OUT));
 
   const setMe = useCallback((next: Me) => {
     setMeState(next);
@@ -45,7 +46,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [setMe]);
 
   useEffect(() => {
-    void refresh();
+    if (ONLINE) void refresh();
   }, [refresh]);
 
   return <AccountContext.Provider value={{ me, setMe, refresh }}>{children}</AccountContext.Provider>;

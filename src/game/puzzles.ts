@@ -2,7 +2,7 @@
 // Worker keeps topped up; the bundled puzzles cover first run and the case
 // where the pool is empty, so starting a game is always instant.
 
-import type { Level, Puzzle } from '@/engine';
+import { type Level, type Puzzle, generate } from '@/engine';
 import bundled from '@/data/puzzles.json';
 import type { GenerateRequest } from './generator.worker';
 import { loadPool, savePool } from './storage';
@@ -14,8 +14,8 @@ let nextId = 0;
 const pending = new Map<number, (p: Puzzle | null) => void>();
 const refilling = new Set<Level>();
 
-function generateInWorker(level: Level): Promise<Puzzle | null> {
-  if (typeof Worker === 'undefined') return Promise.resolve(null);
+function generateInWorker(level: Level, seed = crypto.getRandomValues(new Uint32Array(1))[0]): Promise<Puzzle | null> {
+  if (typeof Worker === 'undefined') return Promise.resolve(generate(level, seed));
   if (!worker) {
     worker = new Worker(new URL('./generator.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<{ id: number; puzzle: Puzzle | null }>) => {
@@ -24,7 +24,6 @@ function generateInWorker(level: Level): Promise<Puzzle | null> {
     };
   }
   const id = nextId++;
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   return new Promise((resolve) => {
     pending.set(id, resolve);
     worker!.postMessage({ id, level, seed } satisfies GenerateRequest);
@@ -60,4 +59,24 @@ export async function nextPuzzle(level: Level, previousId?: string): Promise<Puz
   await savePool(level, pool);
   void refill(level);
   return puzzle;
+}
+
+/** FNV-1a: a stable 32-bit seed from a string. */
+export function seedFrom(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Today's daily puzzle, generated on the device from the date, so every phone
+ * gets the same one, offline too.
+ */
+export async function dailyPuzzle(date: string, level: Level): Promise<Puzzle> {
+  const puzzle = await generateInWorker(level, seedFrom(`daily:${date}:${level}`));
+  if (!puzzle) throw new Error('Could not create the daily puzzle');
+  return { ...puzzle, id: `daily-${date}-${level}` };
 }

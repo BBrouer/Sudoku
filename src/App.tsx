@@ -9,12 +9,13 @@ import { HomeScreen } from '@/components/HomeScreen';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { StatsScreen } from '@/components/StatsScreen';
 import { flushPending, queueFinish } from '@/game/pending';
-import { nextPuzzle } from '@/game/puzzles';
+import { dailyPuzzle, nextPuzzle } from '@/game/puzzles';
 import { type GameState, newGame } from '@/game/state';
 import { type GameRecord, addRecord, bestByLevel, toRecord } from '@/game/history';
 import { loadGame, loadHistory, saveGame, saveHistory } from '@/game/storage';
 import { localDate } from '@/shared/score';
 import { useAccount } from '@/lib/account-context';
+import { ONLINE } from '@/lib/features';
 
 type ScreenName = 'home' | 'game' | 'settings' | 'help' | 'stats' | 'account' | 'group';
 
@@ -22,6 +23,10 @@ const INVITE_KEY = 'sudoku:invite';
 
 /** Reads /join/CODE and /auth?token=… links once, then cleans the URL. */
 function takeLinkFromUrl(): { invite: string | null; token: string | null } {
+  if (!ONLINE) {
+    if (location.pathname !== '/') history.replaceState(null, '', '/');
+    return { invite: null, token: null };
+  }
   const join = /^\/join\/([A-Za-z0-9-]+)\/?$/.exec(location.pathname);
   const token = location.pathname === '/auth' ? new URLSearchParams(location.search).get('token') : null;
   if (join || location.pathname === '/auth') history.replaceState(null, '', '/');
@@ -162,6 +167,11 @@ export function App() {
         if (current && current.puzzle.id === id && !current.completed) {
           setReturnTo('home');
           setScreen('game');
+          return;
+        }
+        if (!ONLINE) {
+          // Offline daily: generated on the device from the date, the same on every phone.
+          begin({ ...newGame(await dailyPuzzle(date, level)), daily: date });
           return;
         }
         const d = await api.daily(date, level);
@@ -318,7 +328,13 @@ export function App() {
       }}
       onNewGame={(l) => void start(l)}
       onOpen={open}
-      daily={signedIn ? daily : null}
+      daily={
+        !ONLINE
+          ? { ...daily, finished: history.filter((r) => r.daily === localDate()).map((r) => r.level) }
+          : signedIn
+            ? daily
+            : null
+      }
       onDaily={(l) => void startDaily(l)}
     />
   );

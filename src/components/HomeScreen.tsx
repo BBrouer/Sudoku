@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { GameState } from '@/game/state';
+import { ONLINE } from '@/lib/features';
 import { LEVEL_INFO } from '@/lib/levels';
 import { cn, formatTime } from '@/lib/utils';
 
@@ -67,7 +68,11 @@ export function HomeScreen({ saved, onContinue, onNewGame, onOpen, daily, onDail
         </h2>
         {daily ? (
           <>
-            <p className="text-sm text-muted-foreground">Same puzzle for everyone today. Compare times in your groups.</p>
+            <p className="text-sm text-muted-foreground">
+              {ONLINE
+                ? 'Same puzzle for everyone today. Compare times in your groups.'
+                : 'Same puzzle for everyone today, even offline. Share your time to compare.'}
+            </p>
             <div className="grid grid-cols-4 gap-1.5">
               {LEVELS.map((level) => {
                 const done = daily.finished.includes(level);
@@ -124,10 +129,12 @@ export function HomeScreen({ saved, onContinue, onNewGame, onOpen, daily, onDail
         })}
       </section>
 
-      <nav className="mt-auto grid grid-cols-4 gap-1" aria-label="More">
-        <NavButton label="Groups" onClick={() => onOpen('account')}>
-          <Users />
-        </NavButton>
+      <nav className={cn('mt-auto grid gap-1', ONLINE ? 'grid-cols-4' : 'grid-cols-3')} aria-label="More">
+        {ONLINE && (
+          <NavButton label="Groups" onClick={() => onOpen('account')}>
+            <Users />
+          </NavButton>
+        )}
         <NavButton label="Statistics" onClick={() => onOpen('stats')}>
           <BarChart3 />
         </NavButton>

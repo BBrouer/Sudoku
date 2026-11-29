@@ -22,7 +22,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('game screen has no accessibility violations', async ({ page }) => {
       await page.goto('/');
-      await page.getByRole('button', { name: /Normal/ }).click();
+      await page.getByRole('button', { name: /^Normal/ }).click();
       await page.getByRole('gridcell', { name: /empty/ }).first().click();
       await page.getByRole('button', { name: 'Hint' }).click();
       await audit(page);

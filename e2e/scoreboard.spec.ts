@@ -1,5 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
 
+// Online features are off by default; run with VITE_ONLINE=true to test them
+// (the build in playwright.config.ts picks the variable up too).
+test.skip(process.env.VITE_ONLINE !== 'true', 'Online features are off (VITE_ONLINE)');
+
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 async function signIn(page: Page, email: string, name: string) {

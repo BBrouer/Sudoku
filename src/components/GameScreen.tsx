@@ -1,4 +1,4 @@
-import { ChevronLeft, Eraser, Lightbulb, Pause, Pencil, Redo2, Undo2 } from 'lucide-react';
+import { ChevronLeft, Eraser, Lightbulb, Pause, Pencil, Redo2, Share2, Undo2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Hint } from '@/engine';
 import { Board } from '@/components/Board';
@@ -30,6 +30,7 @@ import {
   undo,
 } from '@/game/state';
 import { LEVEL_INFO } from '@/lib/levels';
+import { dailyShareText } from '@/lib/share';
 import { useSettings } from '@/lib/settings-context';
 import { HINT_PENALTY_MS, MISTAKE_PENALTY_MS, scoreBreakdown } from '@/shared/score';
 import { cn, formatPenalty, formatTime } from '@/lib/utils';
@@ -381,6 +382,7 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
             </p>
           )}
           <DialogFooter>
+            {game.daily && <ShareButton game={game} />}
             {!game.daily && (
               <Button size="lg" onClick={onNewGame}>
                 New {level.label} game
@@ -393,6 +395,37 @@ export function GameScreen({ game, update, onHome, onNewGame, onOpen, onComplete
         </DialogContent>
       </Dialog>
     </main>
+  );
+}
+
+function ShareButton({ game }: { game: GameState }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const text = dailyShareText(
+      game.daily!,
+      game.puzzle.level,
+      game.elapsedMs,
+      game.mistakes,
+      game.hintsUsed,
+      location.origin,
+    );
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Share sheet dismissed.
+    }
+  };
+  return (
+    <Button size="lg" onClick={() => void share()}>
+      <Share2 />
+      {copied ? 'Copied' : 'Share result'}
+    </Button>
   );
 }
 

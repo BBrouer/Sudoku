@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('start a game, play, undo, and continue after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Sudoku' })).toBeVisible();
-  await page.getByRole('button', { name: /Novice/ }).click();
+  await page.getByRole('button', { name: /^Novice/ }).click();
 
   const cells = page.getByRole('gridcell');
   await expect(cells).toHaveCount(81);
@@ -43,7 +43,7 @@ test('start a game, play, undo, and continue after reload', async ({ page }) => 
 
 test('pause hides the board', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /Hard/ }).click();
+  await page.getByRole('button', { name: /^Hard/ }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   await expect(page.getByRole('gridcell', { includeHidden: true }).first()).toHaveText('');
